@@ -10,5 +10,6 @@ binding = "DB"
 database_name = "emgnews-db"
 database_id = "133e1db7-e6f8-406c-8718-7c8515f5f6f1"
 
-[site]
-bucket = "./public"
+[assets]
+directory = "./public"
+binding = "ASSETS"
