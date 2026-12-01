@@ -1,22 +1,32 @@
 export interface Env {
   DB: D1Database;
+  ASSETS: Fetcher;
 }
 
+// 1. RSS ИСТОЧНИКИ (8 штук)
 const RSS_FEEDS = [
   { url: "https://www.sciencedaily.com/rss/top/science.xml", source: "ScienceDaily", cat: "Наука" },
   { url: "https://www.sciencedaily.com/rss/strange_offbeat.xml", source: "ScienceDaily", cat: "Удивительное" },
   { url: "https://www.nasa.gov/rss/dyn/breaking_news.rss", source: "NASA", cat: "Космос" },
   { url: "https://api.quantamagazine.org/feed/", source: "Quanta", cat: "Наука" },
+  { url: "https://daily.afisha.ru/export/rss/google_newsstand/", source: "Афиша Daily", cat: "Культура" },
+  { url: "https://gorillagazette.co.uk/feed.xml", source: "Gorilla Gazette", cat: "Удивительное" },
   { url: "https://www.atlasobscura.com/feeds/latest", source: "Atlas Obscura", cat: "Удивительное" },
-  { url: "https://www.mentalfloss.com/rss.xml", source: "Mental Floss", cat: "Удивительное" },
-  { url: "https://www.iflscience.com/rss", source: "IFLScience", cat: "Наука" }
+  { url: "https://www.mentalfloss.com/rss.xml", source: "Mental Floss", cat: "Удивительное" }
+];
+
+// 2. HTML ИСТОЧНИКИ (4 штуки - пока не парсим, только в списке)
+const HTML_SOURCES = [
+  { url: "https://weekend.rambler.ru/crazy-world/", source: "Рамблер Weekend", cat: "Удивительное" },
+  { url: "https://knife.media/category/news/", source: "Нож", cat: "Культура" },
+  { url: "https://www.iflscience.com/latest/", source: "IFLScience", cat: "Наука" },
+  { url: "https://unusualrussia.com/", source: "Unusual Russia", cat: "Удивительное" }
 ];
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    // 1. Проверка соединения и создание таблицы (при первом запуске)
     if (url.pathname === '/api/init') {
       try {
         await env.DB.prepare(`
@@ -32,19 +42,17 @@ export default {
             UNIQUE(source_url)
           )
         `).run();
-        return new Response("Таблица успешно создана или уже существует!");
+        return new Response("Таблица успешно создана!");
       } catch (e: any) {
-        return new Response("Ошибка при создании таблицы: " + e.message, { status: 500 });
+        return new Response("Ошибка: " + e.message, { status: 500 });
       }
     }
 
-    // 2. Получение новостей
     if (url.pathname === '/api/news') {
       try {
         const { results } = await env.DB.prepare(
           "SELECT * FROM news ORDER BY published_at DESC LIMIT 20"
         ).all();
-        
         return new Response(JSON.stringify(results), {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
         });
@@ -55,7 +63,6 @@ export default {
       }
     }
 
-    // 3. Принудительный запуск сбора (для теста)
     if (url.pathname === '/api/collect') {
       try {
         const results = await collectNews(env);
@@ -69,7 +76,6 @@ export default {
       }
     }
 
-    // 4. Отдаем index.html
     try {
       return await env.ASSETS.fetch(request);
     } catch (e) {
@@ -82,15 +88,15 @@ export default {
   }
 };
 
-// Функция сбора новостей
 async function collectNews(env: Env) {
-  const messages = [];
+  const messages: any[] = [];
   const twoDaysAgo = new Date();
   twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
 
+  // Обработка RSS
   for (const feed of RSS_FEEDS) {
     try {
-      const response = await fetch(feed.url, { headers: { "User-Agent": "EMGNewsBot/1.0" } });
+      const response = await fetch(feed.url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; EMGNewsBot/1.0)" } });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       
       const text = await response.text();
@@ -124,10 +130,22 @@ async function collectNews(env: Env) {
           }
         }
       }
-      messages.push({ feed: feed.source, added, total: items.length });
+      messages.push({ feed: feed.source, added, total: items.length, type: 'rss' });
     } catch (error: any) {
-      messages.push({ feed: feed.source, error: error.message });
+      messages.push({ feed: feed.source, error: error.message, type: 'rss' });
     }
   }
+
+  // Заглушка для HTML (просто проверяем доступность)
+  for (const feed of HTML_SOURCES) {
+    try {
+      const response = await fetch(feed.url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; EMGNewsBot/1.0)" } });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      messages.push({ feed: feed.source, status: "HTML доступен (парсинг в разработке)", type: 'html' });
+    } catch (error: any) {
+      messages.push({ feed: feed.source, error: error.message, type: 'html' });
+    }
+  }
+
   return messages;
 }
