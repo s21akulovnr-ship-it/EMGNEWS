@@ -2,16 +2,19 @@ name = "emgnews"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
-# Настройка Cron (каждые 30 минут)
 [triggers]
 crons = ["*/30 * * * *"]
 
-# Привязка базы данных D1
 [[d1_databases]]
 binding = "DB"
 database_name = "emgnews-db"
 database_id = "133e1db7-e6f8-406c-8718-7c8515f5f6f1"
 
-# Настройка статических файлов (наш index.html)
 [site]
 bucket = "./public"
+
+[build]
+command = "echo 'No build needed'"
+
+[assets]
+directory = "./public"
