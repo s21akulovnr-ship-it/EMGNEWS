@@ -62,10 +62,33 @@ function hasPoliticalSignal(text: string): boolean {
   return signals.some(signal => value.includes(signal));
 }
 
-function resolveNewsSection(aiSection: string, title: string, sourceText: string): string {
-  return aiSection === "politics" || hasPoliticalSignal(title + " " + sourceText)
-    ? "politics"
-    : "bantiki";
+function resolveNewsSection(aiSection: string, title: string, sourceText: string): "politics" | "bantiki" | "review" {
+  // Политические признаки имеют приоритет над любым ответом модели.
+  if (aiSection === "politics" || hasPoliticalSignal(title + " " + sourceText)) return "politics";
+  // Не превращаем «Бантики» в общий раздел для всего неполитического.
+  if (aiSection === "bantiki") return "bantiki";
+  return "review";
+}
+
+// Проверяем не длину ради длины, а наличие самостоятельного текста.
+// Короткая содержательная заметка допустима; один заголовок — нет.
+function isSubstantiveSourceText(title: string, sourceText: string): boolean {
+  const clean = (value: string) => String(value || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[\\u00A0\\u200B-\\u200D\\uFEFF]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim()
+    .toLowerCase()
+    .replace(/ё/g, "е");
+  const body = clean(sourceText);
+  const headline = clean(title);
+  if (!body || body.length < 100) return false;
+  const bodyWords = body.split(/[^\\p{L}\\p{N}]+/u).filter(Boolean);
+  if (bodyWords.length < 16) return false;
+  if (headline && diceSimilarity(headline, body) >= 0.82) return false;
+  // Отсекаем повтор заголовка с незначительными добавками вроде подписи или рубрики.
+  if (headline && body.length < headline.length + 35) return false;
+  return true;
 }
 
 export default {
@@ -207,10 +230,17 @@ async function rewriteWithAI(title: string, sourceText: string, apiKey: string):
 Сделай краткий, ясный новостной текст. Не растягивай короткий источник: используй только столько предложений, сколько позволяют факты.
 Если исходник не содержит достаточно конкретных фактов для самостоятельной новости, верни publish=false. Не пытайся его дополнять.
 Выбери category строго из списка: Политика, Экономика, Общество, Международное, Культура, Наука, Технологии, Космос, Удивительное, Спорт, Происшествия, Авто, Туризм, Здоровье.
-Выбери section: "politics" только если основная тема текста — политика, государственное управление, дипломатия, международные отношения, санкции, выборы, законы или действия государственных органов. Во всех остальных случаях — "bantiki".
+СНАЧАЛА определи редакционную пригодность и раздел. Это два разных решения.
+section="politics" — если главная тема: политика, государственное управление, действия государственных органов, официальные заявления политиков/чиновников, дипломатия, международные отношения, санкции, выборы, законы, политические конфликты.
+section="bantiki" — ТОЛЬКО если это достоверная необычная, удивительная, забавная или познавательная история, вызывающая эффект «Ничего себе!». Подходят: научные открытия и достоверные археологические загадки; необычные явления природы и истории животных; культура и история с неожиданным сюжетом; технологии и изобретения; необычные человеческие истории; забавные случаи, ошибки и совпадения; необычные инициативы жителей, самоорганизация и социальные проекты; нестандартные городские инициативы, если сама история действительно необычна.
+section="review" и publish=false — если новость не является политической и не отвечает критериям «Бантиков». Не пытайся пристроить её в «Бантики» только потому, что она не политика.
+ОБЯЗАТЕЛЬНО НЕ ПУБЛИКОВАТЬ в «Бантиках»: обычную новостную хронику; сообщения о ранениях, гибели, атаках БПЛА, обстрелах и военных инцидентах; бытовые происшествия; обычную криминальную хронику; трагедии; рутинные финансовые, биржевые и корпоративные новости; обычные заявления, отчёты и административную рутину; обычные спортивные результаты; погоду и болезни; сплетни и обычные скандалы знаменитостей.
+Строго запрещены мистика, паранормальные явления, НЛО без подтверждений, псевдонаука и конспирология. Допустимы только подтверждённые научные загадки и археологические тайны.
+Необычная инициатива мэра или чиновника может быть «Бантиками» только тогда, когда в центре материала — необычная общественная история, а не политическое заявление или административная рутина.
+Если не уверен, подходит ли материал для «Бантиков», выбирай section="review" и publish=false.
 Никаких фраз от имени редакции, анонсов следующих выпусков, экспертных комментариев или заключений.
 Верни ТОЛЬКО корректный JSON без Markdown и пояснений:
-{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics или bantiki","publish":true или false}
+{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics, bantiki или review","publish":true или false}
 Заголовок источника:
 ${title}
 Полный текст источника:
@@ -238,7 +268,7 @@ ${sourceText}`;
     const parsed = JSON.parse(output);
     const categories = ["Политика","Экономика","Общество","Международное","Культура","Наука","Технологии","Космос","Удивительное","Спорт","Происшествия","Авто","Туризм","Здоровье"];
     if (!categories.includes(String(parsed.category))) throw new Error("AI вернул категорию вне разрешённого списка");
-    if (parsed.section !== "politics" && parsed.section !== "bantiki") throw new Error("AI вернул неизвестный раздел");
+    if (parsed.section !== "politics" && parsed.section !== "bantiki" && parsed.section !== "review") throw new Error("AI вернул неизвестный раздел");
     if (typeof parsed.publish !== "boolean") throw new Error("AI не указал publish true/false");
     const category = String(parsed.category);
     const section = parsed.section;
@@ -403,59 +433,66 @@ async function translateLegacyTitles(env: Env) {
 
 async function retryPending(env: Env) {
   // Старые записи, в которых сохранился только заголовок, нельзя отдавать модели как полноценную новость.
-  const insufficient = await env.DB.prepare(
-    "UPDATE news SET editorial_status = 'review' WHERE processed = 0 AND duplicate_of IS NULL AND COALESCE(editorial_status, 'pending') = 'pending' AND (raw_content IS NULL OR length(trim(raw_content)) < 350)"
-  ).run();
-  if (!env.DEEPSEEK_API_KEY) return { attempted: 0, published: 0, sent_to_review: 0, errors: 0, insufficient_source_text: insufficient.meta?.changes || 0 };
+  if (!env.DEEPSEEK_API_KEY) return { attempted: 0, published: 0, sent_to_review: 0, errors: 0, insufficient_source_text: 0 };
   const result = await env.DB.prepare(
-    "SELECT id, raw_title, raw_content FROM news WHERE processed = 0 AND duplicate_of IS NULL AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND length(trim(raw_content)) >= 350 AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 10"
+    "SELECT id, raw_title, raw_content FROM news WHERE processed = 0 AND duplicate_of IS NULL AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND length(trim(raw_content)) > 0 AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 30"
   ).all();
   let attempted = 0;
   let published = 0;
   let sentToReview = 0;
   let errors = 0;
+  let insufficientSourceText = 0;
   for (const row of (result.results || []) as any[]) {
     attempted++;
     const rawTitle = String(row.raw_title || "");
     const rawContent = String(row.raw_content || "");
+    if (!isSubstantiveSourceText(rawTitle, rawContent)) {
+      await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0, section = 'review' WHERE id = ?").bind(row.id).run();
+      sentToReview++;
+      insufficientSourceText++;
+      continue;
+    }
     const ai = await rewriteWithAI(rawTitle, rawContent, env.DEEPSEEK_API_KEY);
-    if (ai.success && ai.publish) {
-      const section = resolveNewsSection(ai.section, rawTitle, rawContent);
+    const section = ai.success ? resolveNewsSection(ai.section, rawTitle, rawContent) : "review";
+    if (ai.success && ai.publish && section !== "review") {
       await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
         .bind(ai.title, ai.text, ai.category, section, row.id).run();
       published++;
     } else if (ai.success) {
-      await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0 WHERE id = ?").bind(row.id).run();
+      await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0, section = 'review' WHERE id = ?").bind(row.id).run();
       sentToReview++;
     } else {
       errors++;
       console.error("Pending AI Error:", row.id, ai.error);
     }
   }
-  return { attempted, published, sent_to_review: sentToReview, errors, insufficient_source_text: insufficient.meta?.changes || 0 };
+  return { attempted, published, sent_to_review: sentToReview, errors, insufficient_source_text: insufficientSourceText };
 }
 
 
 async function reviewPublished(env: Env) {
   if (!env.DEEPSEEK_API_KEY) return { checked: 0, updated: 0, moved_to_review: 0, errors: 0 };
   const result = await env.DB.prepare(
-    "SELECT id, raw_title, raw_content FROM news WHERE processed = 1 AND editorial_status = 'published' AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND published_at <= ? AND (last_reviewed_at IS NULL OR last_reviewed_at < ?) ORDER BY published_at ASC LIMIT 3"
-  ).bind(
-    new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-    new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
-  ).all();
+    "SELECT id, raw_title, raw_content FROM news WHERE processed = 1 AND editorial_status = 'published' AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND (last_reviewed_at IS NULL OR last_reviewed_at < ?) ORDER BY id DESC LIMIT 10"
+  ).bind(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()).all();
   let checked = 0, updated = 0, movedToReview = 0, errors = 0;
   for (const row of (result.results || []) as any[]) {
-    const ai = await rewriteWithAI(String(row.raw_title || ""), String(row.raw_content || ""), env.DEEPSEEK_API_KEY);
+    const rawTitle = String(row.raw_title || "");
+    const rawContent = String(row.raw_content || "");
+    if (!isSubstantiveSourceText(rawTitle, rawContent)) {
+      await env.DB.prepare("UPDATE news SET processed = 0, editorial_status = 'review', section = 'review', last_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(row.id).run();
+      checked++;
+      movedToReview++;
+      continue;
+    }
+    const ai = await rewriteWithAI(rawTitle, rawContent, env.DEEPSEEK_API_KEY);
     if (!ai.success) { errors++; continue; }
     checked++;
-    if (!ai.publish) {
-      await env.DB.prepare("UPDATE news SET processed = 0, editorial_status = 'review', last_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(row.id).run();
+    const section = resolveNewsSection(ai.section, rawTitle, rawContent);
+    if (!ai.publish || section === "review") {
+      await env.DB.prepare("UPDATE news SET processed = 0, editorial_status = 'review', section = 'review', last_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(row.id).run();
       movedToReview++;
     } else {
-      const rawTitle = String(row.raw_title || "");
-      const rawContent = String(row.raw_content || "");
-      const section = resolveNewsSection(ai.section, rawTitle, rawContent);
       await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, last_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?")
         .bind(ai.title, ai.text, ai.category, section, row.id).run();
       updated++;
@@ -537,7 +574,7 @@ const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url
                 if (articleText.length > sourceText.length) sourceText = articleText;
               }
 
-              const hasUsableSourceText = sourceText.replace(/\\s+/g, " ").trim().length >= 350;
+              const hasUsableSourceText = isSubstantiveSourceText(title, sourceText);
               const insertResult = await env.DB.prepare(
                 "INSERT INTO news (title, content, raw_title, raw_content, source_url, source_name, category, section, published_at, processed, editorial_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)"
               ).bind(title, sourceText || title, title, sourceText, link, feed.source, feed.cat, section, pubDate.toISOString(), hasUsableSourceText ? "pending" : "review").run();
@@ -549,12 +586,12 @@ const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url
                 console.log("Sent to review: insufficient source text", newId, link);
               } else if (env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY !== "") {
                 const aiResult = await rewriteWithAI(title, sourceText, env.DEEPSEEK_API_KEY);
-                if (aiResult.success && aiResult.publish) {
-                  const finalSection = resolveNewsSection(aiResult.section, title, sourceText);
+                const finalSection = aiResult.success ? resolveNewsSection(aiResult.section, title, sourceText) : "review";
+                if (aiResult.success && aiResult.publish && finalSection !== "review") {
                   await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
                     .bind(aiResult.title, aiResult.text, aiResult.category, finalSection, newId).run();
                 } else if (aiResult.success) {
-                  await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0 WHERE id = ?").bind(newId).run();
+                  await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0, section = 'review' WHERE id = ?").bind(newId).run();
                 } else {
                   aiErrors++;
                   console.error("AI Error:", aiResult.error);
