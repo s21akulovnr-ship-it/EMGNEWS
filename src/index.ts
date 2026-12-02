@@ -339,8 +339,11 @@ async function retryPending(env: Env) {
 async function reviewPublished(env: Env) {
   if (!env.DEEPSEEK_API_KEY) return { checked: 0, updated: 0, moved_to_review: 0, errors: 0 };
   const result = await env.DB.prepare(
-    "SELECT id, raw_title, raw_content FROM news WHERE processed = 1 AND editorial_status = 'published' AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND (last_reviewed_at IS NULL OR last_reviewed_at < ?) ORDER BY published_at DESC LIMIT 3"
-  ).bind(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()).all();
+    "SELECT id, raw_title, raw_content FROM news WHERE processed = 1 AND editorial_status = 'published' AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND published_at <= ? AND (last_reviewed_at IS NULL OR last_reviewed_at < ?) ORDER BY published_at ASC LIMIT 3"
+  ).bind(
+    new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+    new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+  ).all();
   let checked = 0, updated = 0, movedToReview = 0, errors = 0;
   for (const row of (result.results || []) as any[]) {
     const ai = await rewriteWithAI(String(row.raw_title || ""), String(row.raw_content || ""), env.DEEPSEEK_API_KEY);
