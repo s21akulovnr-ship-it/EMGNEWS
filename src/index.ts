@@ -139,12 +139,15 @@ export default {
 };
 
 
+let schemaReady = false;
 async function ensureSchema(env: Env) {
+  if (schemaReady) return;
   try {
     await env.DB.prepare("ALTER TABLE news ADD COLUMN duplicate_of INTEGER DEFAULT NULL").run();
   } catch (_) {
     // Колонка уже существует.
   }
+  schemaReady = true;
 }
 
 async function rewriteWithAI(title: string, description: string, apiKey: string): Promise<{ success: boolean, title: string, text: string, error?: string }> {
