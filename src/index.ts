@@ -316,6 +316,42 @@ ${sourceText}`;
     return { success: false, title, text: "", category: "", section: "", publish: false, error: e.message };
   }
 }
+async function processAfishaPages(env: Env) {
+  const summary: any[] = [];
+  for (const page of [
+    { url: "https://www.kp.ru/afisha/msk/obzory/kuda-shodit-v-moskve-na-vykhodnye/", source: "КП Афиша" },
+    { url: "https://thecity.m24.ru/air", source: "The City" }
+  ]) {
+    let added = 0, checked = 0, skipped = 0;
+    try {
+      const response = await fetch(page.url, { headers: { "User-Agent": "Mozilla/5.0" }, redirect: "follow" });
+      if (!response.ok) throw new Error("Listing HTTP " + response.status);
+      const found: any[] = []; let current: any = null;
+      await new HTMLRewriter().on("a[href]", {
+        element(element: any) { current = { url: element.getAttribute("href") || "", title: "" }; element.onEndTag(() => { if (current) found.push(current); current = null; }); },
+        text(chunk: any) { if (current) current.title += chunk.text; }
+      }).transform(response).text();
+      const base = new URL(page.url); const seen = new Set<string>();
+      for (const item of found) {
+        if (checked >= 4) break;
+        let articleUrl = ""; try { const u = new URL(item.url, base); if (u.hostname !== base.hostname || u.href === base.href) continue; articleUrl = u.href.split("#")[0]; } catch (_) { continue; }
+        if (seen.has(articleUrl)) continue; seen.add(articleUrl);
+        const articleTitle = String(item.title || "").replace(/\s+/g, " ").trim(); if (articleTitle.length < 18) continue;
+        const exists = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(articleUrl).first(); if (exists) { skipped++; continue; }
+        const sourceText = await fetchFullArticleText(articleUrl); if (!isSubstantiveSourceText(articleTitle, sourceText)) { skipped++; continue; }
+        checked++;
+        const ai = await rewriteWithAI(articleTitle, sourceText, env.DEEPSEEK_API_KEY, "afisha");
+        if (!ai.success || !ai.publish || ai.section !== "afisha") { skipped++; continue; }
+        const duplicate = await env.DB.prepare("SELECT id FROM news WHERE section = 'afisha' AND processed = 1 ORDER BY published_at DESC LIMIT 150").all();
+        if (isSameStory(ai.title, ai.text, duplicate.results || [])) { skipped++; continue; }
+        await env.DB.prepare("INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'afisha',?,1,'published')").bind(ai.title, ai.text, articleTitle, sourceText, articleUrl, page.source, "Культура", new Date().toISOString()).run();
+        added++;
+      }
+      summary.push({ source: page.source, links_found: found.length, checked, added, skipped });
+    } catch (e: any) { summary.push({ source: page.source, error: e.message }); }
+  }
+  return summary;
+}
 // Получаем текст самой статьи со страницы источника, если RSS содержит только короткий анонс.
 async function fetchFullArticleText(articleUrl: string): Promise<string> {
   try {
@@ -647,6 +683,7 @@ const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url
   await processRSS(RSS_BANTIKI, 'bantiki');
   await processRSS(RSS_POLITICS, 'politics');
   await processRSS(RSS_AFISHA, 'afisha');
+  messages.push({ afisha_pages: await processAfishaPages(env) });
 
   const pending = await retryPending(env);
   const reviewed = await reviewPublished(env);
