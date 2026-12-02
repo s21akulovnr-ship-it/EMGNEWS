@@ -5,7 +5,7 @@ export interface Env {
 }
 
 // Временно отключаем сбор новых RSS-новостей до завершения первичной очистки архива.
-const COLLECTION_PAUSED = true;
+const COLLECTION_PAUSED = false;
 
 const RSS_BANTIKI = [
   { url: "https://www.sciencedaily.com/rss/top/science.xml", source: "ScienceDaily", cat: "Наука" },
