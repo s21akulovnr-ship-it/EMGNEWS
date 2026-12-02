@@ -68,14 +68,30 @@ function isPoliticsSource(sourceName: string): boolean {
   return RSS_POLITICS.some(feed => feed.source === String(sourceName || ""));
 }
 
+function isBantikiSource(sourceName: string): boolean {
+  return RSS_BANTIKI.some(feed => feed.source === String(sourceName || ""));
+}
+
 function resolveNewsSection(aiSection: string, title: string, sourceText: string, sourceName = ""): "politics" | "bantiki" | "all" | "review" {
-  // Политические признаки имеют приоритет над любым ответом модели.
-  if (aiSection === "politics" || hasPoliticalSignal(title + " " + sourceText)) return "politics";
-  // Жёсткое правило происхождения: материалы из политических RSS-источников
-  // никогда не могут попасть в «Бантики», даже если так решила модель.
-  if (isPoliticsSource(sourceName) && aiSection === "bantiki") return "all";
+  const politicalSignal = hasPoliticalSignal(title + " " + sourceText);
+
+  // Жёсткая изоляция источников: политические RSS не идут в «Бантики»,
+  // а источники «Бантиков» не идут в «Политику».
+  if (isPoliticsSource(sourceName)) {
+    if (aiSection === "bantiki") return "all";
+    if (aiSection === "politics" || politicalSignal) return "politics";
+  }
+  if (isBantikiSource(sourceName)) {
+    // Если материал с тематического сайта неожиданно выглядит политическим,
+    // не публикуем его в «Политике»: отправляем на дополнительную проверку.
+    if (aiSection === "politics" || politicalSignal) return "review";
+    if (aiSection === "bantiki") return "bantiki";
+    if (aiSection === "all") return "all";
+    return "review";
+  }
+
+  if (aiSection === "politics" || politicalSignal) return "politics";
   if (aiSection === "bantiki") return "bantiki";
-  // Проверенная новость, не подходящая под тематические критерии разделов, идёт в общую ленту.
   if (aiSection === "all") return "all";
   return "review";
 }
