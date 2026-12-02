@@ -83,6 +83,30 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/test-ai') {
+      try {
+        const apiKey = env.DEEPSEEK_API_KEY;
+        if (!apiKey) return new Response("Ключ не найден!", { status: 500 });
+        const response = await fetch('https://api.deepseek.com/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+          body: JSON.stringify({
+            model: 'deepseek-chat',
+            messages: [{ role: 'user', content: 'Напиши слово "Привет"' }],
+            max_tokens: 10
+          })
+        });
+        const data = await response.json();
+        return new Response(JSON.stringify({ status: response.status, data }), {
+          headers: { "Content-Type": "application/json" }
+        });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/collect') {
       try {
         const results = await collectAndProcess(env);
