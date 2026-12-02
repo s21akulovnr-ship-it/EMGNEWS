@@ -71,7 +71,7 @@ export default {
       try {
         const section = url.searchParams.get('section') || 'bantiki';
         const { results } = await env.DB.prepare(
-          "SELECT * FROM news WHERE section = ? AND processed = 1 ORDER BY published_at DESC LIMIT 20"
+          "SELECT * FROM news WHERE section = ? ORDER BY published_at DESC LIMIT 20"
         ).bind(section).all();
         return new Response(JSON.stringify(results), {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
@@ -108,7 +108,7 @@ export default {
   }
 };
 
-async function rewriteWithAI(title: string, description: string, apiKey: string): Promise<string> {
+async function rewriteWithAI(title: string, description: string, apiKey: string): Promise<{ success: boolean, text: string, error?: string }> {
   const prompt = `Ты — редактор радио «ЭФИР». Напиши короткую новость (6-7 строк) на основе этого заголовка и текста. Пиши живым, но сухим языком, без воды. Текст должен отличаться от исходника. Верни только готовый текст.
 Заголовок: ${title}
 Текст: ${description}`;
@@ -125,11 +125,15 @@ async function rewriteWithAI(title: string, description: string, apiKey: string)
       })
     });
 
-    if (!response.ok) return "Ошибка AI";
+    if (!response.ok) {
+      const errorText = await response.text();
+      return { success: false, text: "", error: `HTTP ${response.status}: ${errorText}` };
+    }
+    
     const data = await response.json();
-    return data.choices[0].message.content.trim();
-  } catch (e) {
-    return "Ошибка соединения с AI";
+    return { success: true, text: data.choices[0].message.content.trim() };
+  } catch (e: any) {
+    return { success: false, text: "", error: e.message };
   }
 }
 
@@ -161,6 +165,7 @@ async function collectAndProcess(env: Env) {
         
         let added = 0;
         let filtered = 0;
+        let aiErrors = 0;
         const MAX_ITEMS_PER_FEED = 2; 
 
         for (let i = 0; i < items.length && i < MAX_ITEMS_PER_FEED; i++) {
@@ -197,16 +202,19 @@ async function collectAndProcess(env: Env) {
               const newId = insertResult.meta.last_row_id;
 
               if (env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY !== "") {
-                const aiText = await rewriteWithAI(title, description || title, env.DEEPSEEK_API_KEY);
-                if (aiText && aiText !== "Ошибка AI") {
-                  await env.DB.prepare("UPDATE news SET title = ?, content = ?, processed = 1 WHERE id = ?").bind(title, aiText, newId).run();
+                const aiResult = await rewriteWithAI(title, description || title, env.DEEPSEEK_API_KEY);
+                if (aiResult.success) {
+                  await env.DB.prepare("UPDATE news SET title = ?, content = ?, processed = 1 WHERE id = ?").bind(title, aiResult.text, newId).run();
+                } else {
+                  aiErrors++;
+                  console.error("AI Error:", aiResult.error);
                 }
               }
               added++;
             }
           }
         }
-        messages.push({ feed: feed.source, section, added, filtered, total: items.length });
+        messages.push({ feed: feed.source, section, added, filtered, aiErrors, total: items.length });
       } catch (error: any) {
         messages.push({ feed: feed.source, section, error: error.message });
       }
