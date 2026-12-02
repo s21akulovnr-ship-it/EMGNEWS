@@ -54,6 +54,8 @@ function hasPoliticalSignal(text: string): boolean {
     "избират", "политик", "политическая партия", "чиновник",
     "кремл", "белый дом", "госдеп", "нато", "саммит", "переговор",
     "внешнеполит", "международн отнош", "указ", "постановлен",
+    "путин", "собянин", "песков", "лавров", "мишустин", "зеленск",
+    "губернатор", "госдума", "совет федерации", "государственн",
     "president", "government", "prime minister", "parliament", "congress",
     "senate", "minister", "ministry", "election", "political", "diplomacy",
     "sanctions", "foreign policy", "white house", "state department",
