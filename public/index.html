@@ -6,7 +6,7 @@
     <title>ЭФИР — Новости</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
     <style>
-        :root { --bg: #0a1628; --surface: #16273d; --text: #f0f4f8; --text-muted: #8ba3c0; --accent: #e63946; --font-sans: 'Inter', sans-serif; --font-serif: 'Playfair Display', serif; --radio-font: 'Times New Roman', serif; }
+        :root { --bg: #0a1628; --surface: #16273d; --text: #f0f4f8; --text-muted: #8ba3c0; --accent: #e63946; --font-sans: 'Inter', sans-serif; --font-serif: 'Playfair Display', serif; }
         body { background: var(--bg); color: var(--text); font-family: var(--font-sans); margin: 0; padding: 0; }
         header { background: #111f33; padding: 20px; border-bottom: 1px solid #1e3350; display: flex; align-items: center; justify-content: space-between;}
         .logo { font-size: 24px; font-weight: 700; } .logo span { color: var(--accent); }
@@ -14,15 +14,34 @@
         .nav a { color: var(--text-muted); text-decoration: none; font-size: 14px; white-space: nowrap; cursor: pointer; padding-bottom: 5px; }
         .nav a.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
         main { max-width: 900px; margin: 40px auto; padding: 0 20px; }
-        .card { background: var(--surface); border-radius: 12px; padding: 30px; margin-bottom: 24px; border: 1px solid #1e3350; }
-        .meta { font-size: 13px; color: var(--text-muted); margin-bottom: 10px; display: flex; gap: 10px; flex-wrap: wrap; }
-        .badge { background: rgba(230, 57, 70, 0.15); color: var(--accent); padding: 4px 8px; border-radius: 4px; font-size: 11px; text-transform: uppercase; }
-        h2 { font-family: var(--font-serif); font-size: 24px; margin: 0 0 15px 0; }
-        .radio-text { background: #0a1628; padding: 20px; border-radius: 8px; border: 1px solid #1e3350; margin-bottom: 15px; }
-        .radio-text p { font-family: var(--radio-font); font-size: 14pt; line-height: 1.6; color: #c8d6e5; margin: 0 0 10px 0; }
-        .radio-text p:last-child { margin-bottom: 0; }
-        a.source { color: var(--text-muted); text-decoration: none; font-size: 14px; }
-        a.source:hover { color: var(--accent); }
+        
+        /* Обновленные карточки */
+        .card { 
+            background: var(--surface); 
+            border-radius: 8px; 
+            padding: 24px 30px; 
+            margin-bottom: 16px; 
+            border: 1px solid #1e3350; 
+            transition: border-color 0.2s;
+        }
+        .card:hover { border-color: #2a4566; }
+        
+        .meta { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; display: flex; gap: 10px; align-items: center; }
+        .badge { background: rgba(230, 57, 70, 0.15); color: var(--accent); padding: 3px 8px; border-radius: 4px; font-size: 10px; text-transform: uppercase; font-weight: 600; }
+        
+        /* Заголовок теперь ссылка */
+        .title-link { 
+            display: block;
+            font-family: var(--font-serif); 
+            font-size: 22px; 
+            font-weight: 600;
+            line-height: 1.4; 
+            color: var(--text); 
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+        .title-link:hover { color: var(--accent); }
+        
         .loader { text-align: center; padding: 40px; color: var(--text-muted); }
     </style>
 </head>
@@ -64,33 +83,16 @@
                 for (let i = 0; i < news.length; i++) {
                     const item = news[i];
                     
-                    // Безопасное извлечение данных
                     const title = item.title || 'Без заголовка';
                     const sourceName = item.source_name || 'Источник';
                     const category = item.category || 'Новость';
                     const sourceUrl = item.source_url || '#';
                     
-                    // Безопасная дата
                     let dateStr = '';
                     try {
-                        dateStr = new Date(item.published_at).toLocaleString('ru-RU');
+                        dateStr = new Date(item.published_at).toLocaleString('ru-RU', { hour: '2-digit', minute: '2-digit' });
                     } catch (e) {
-                        dateStr = 'Дата неизвестна';
-                    }
-
-                    // Безопасный текст (разбиваем на строки)
-                    let paragraphs = '';
-                    if (item.content && typeof item.content === 'string') {
-                        // Очищаем от возможного HTML-мусора
-                        const cleanText = item.content.replace(/<[^>]*>?/gm, '');
-                        paragraphs = cleanText.split('\n')
-                            .filter(p => p.trim() !== '')
-                            .map(p => `<p>${p}</p>`)
-                            .join('');
-                    }
-                    
-                    if (!paragraphs) {
-                        paragraphs = '<p>Текст новости доступен по ссылке.</p>';
+                        dateStr = '';
                     }
 
                     html += `
@@ -101,9 +103,9 @@
                             <span>·</span>
                             <span>${dateStr}</span>
                         </div>
-                        <h2>${title}</h2>
-                        <div class="radio-text">${paragraphs}</div>
-                        <a href="${sourceUrl}" target="_blank" rel="noopener noreferrer" class="source">Читать оригинал ↗</a>
+                        <a href="${sourceUrl}" target="_blank" rel="noopener noreferrer" class="title-link">
+                            ${title}
+                        </a>
                     </article>`;
                 }
                 
