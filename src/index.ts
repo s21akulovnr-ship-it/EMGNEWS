@@ -3,7 +3,6 @@ export interface Env {
   ASSETS: Fetcher;
 }
 
-// ... (списки RSS_BANTIKI и RSS_POLITICS остаются без изменений)
 const RSS_BANTIKI = [
   { url: "https://www.sciencedaily.com/rss/top/science.xml", source: "ScienceDaily", cat: "Наука" },
   { url: "https://www.sciencedaily.com/rss/strange_offbeat.xml", source: "ScienceDaily", cat: "Удивительное" },
@@ -22,54 +21,118 @@ const RSS_POLITICS = [
   { url: "https://www.interfax.ru/rss.asp", source: "Интерфакс", cat: "Политика" }
 ];
 
-// ... (POLITICS_MUST_HAVE и POLITICS_BLACKLIST остаются)
+const POLITICS_MUST_HAVE = [
+  "росси", "рф", "путин", "кремл", "госдум", "совфед", "мид", "лавров", "песков", 
+  "минобороны", "правительств", "кабмин", "мишустин", "премьер", "министр", "ведомств",
+  "цб", "центробанк", "набиуллин", "федеральн", "госсовет", "администраци", "чиновник",
+  "депутат", "сенатор", "парламент", "законопроект", "указ", "постановление",
+  "украин", "санкци", "нато", "байден", "трамп", "сша", "переговор", "саммит", 
+  "дипломат", "конфликт", "договор", "соглашени", "внешнеполитическ",
+  "госкорпораци", "ростех", "роснефт", "газпром", "роскосмос", "бюджет", "налоги", 
+  "тариф", "госдолг", "инфляци", "ключевая ставка"
+];
+
+const POLITICS_BLACKLIST = [
+  "дед мороз", "снегурочк", "биолог", "олимпиадник", "врач", "мошенник", 
+  "криминал", "дтп", "авари", "пожар", "умер", "смерт", "похорон", "здоров", 
+  "болезн", "лечен", "спорт", "футбол", "хокке", "олимпиад", "кино", "сериал", 
+  "концерт", "певц", "актер", "звезд", "шоу", "развлечен", "гороскоп", "погод"
+];
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    // ... (код fetch остается без изменений)
     const url = new URL(request.url);
-    if (url.pathname === '/api/init') { /* ... */ }
-    if (url.pathname === '/api/news') { /* ... */ }
+
+    if (url.pathname === '/api/init') {
+      try {
+        await env.DB.prepare(`
+          CREATE TABLE IF NOT EXISTS news (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            source_url TEXT NOT NULL,
+            source_name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            section TEXT NOT NULL DEFAULT 'bantiki',
+            published_at DATETIME NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(source_url)
+          )
+        `).run();
+        return new Response("Таблица обновлена!");
+      } catch (e: any) {
+        return new Response("Ошибка: " + e.message, { status: 500 });
+      }
+    }
+
+    if (url.pathname === '/api/news') {
+      try {
+        const section = url.searchParams.get('section') || 'bantiki';
+        const { results } = await env.DB.prepare(
+          "SELECT * FROM news WHERE section = ? ORDER BY published_at DESC LIMIT 20"
+        ).bind(section).all();
+        return new Response(JSON.stringify(results), {
+          headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
+        });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/collect') {
       try {
         const results = await collectNews(env);
-        return new Response(JSON.stringify({ success: true, results }), { headers: { "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ success: true, results }), {
+          headers: { "Content-Type": "application/json" }
+        });
       } catch (e: any) {
-        return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: { "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
       }
     }
-    try { return await env.ASSETS.fetch(request); } catch (e) { return new Response("Not found", { status: 404 }); }
+
+    try {
+      return await env.ASSETS.fetch(request);
+    } catch (e) {
+      return new Response("Not found", { status: 404 });
+    }
   },
+
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
     await collectNews(env);
   }
 };
-
-// --- ФУНКЦИЯ ПЕРЕВОДА ---
-async function translateText(text: string, targetLang: string = 'ru'): Promise<string> {
-  try {
-    // Неофициальный endpoint Google
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
-    const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
-    if (!response.ok) return text; // Если ошибка - возвращаем оригинал
-    const data = await response.json();
-    // Парсим ответ Google (он приходит в виде вложенных массивов)
-    if (data && data[0] && data[0][0] && data[0][0][0]) {
-      return data[0][0][0];
-    }
-    return text;
-  } catch (e) {
-    return text; // В случае ошибки возвращаем оригинал
-  }
-}
 
 async function collectNews(env: Env) {
   const messages: any[] = [];
   const twoDaysAgo = new Date();
   twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
 
-  const clean = (str: string) => { /* ... */ return str; }; // (оставляем как было)
-  const isPolitics = (text: string) => { /* ... */ return false; }; // (оставляем как было)
+  const clean = (str: string) => {
+    if (!str) return "";
+    return str
+      .replace(/<!\[CDATA\[|\]\]>/g, '')
+      .replace(/&quot;/g, '"')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/<[^>]*>?/gm, '')
+      .trim();
+  };
+
+  const isPolitics = (text: string) => {
+    const lowerText = text.toLowerCase();
+    for (const word of POLITICS_BLACKLIST) {
+      if (lowerText.includes(word)) return false;
+    }
+    for (const word of POLITICS_MUST_HAVE) {
+      if (lowerText.includes(word)) return true;
+    }
+    return false;
+  };
 
   async function processRSS(feeds: any[], section: string) {
     for (const feed of feeds) {
@@ -82,7 +145,7 @@ async function collectNews(env: Env) {
         
         let added = 0;
         let filtered = 0;
-        const MAX_ITEMS_PER_FEED = 10; // Ограничиваем, чтобы не превысить лимиты
+        const MAX_ITEMS_PER_FEED = 15;
 
         for (let i = 0; i < items.length && i < MAX_ITEMS_PER_FEED; i++) {
           const item = items[i];
@@ -91,7 +154,7 @@ async function collectNews(env: Env) {
           const dateMatch = item.match(/<pubDate>(.*?)<\/pubDate>/);
 
           if (titleMatch && linkMatch) {
-            let title = clean(titleMatch[1]);
+            const title = clean(titleMatch[1]);
             const link = clean(linkMatch[1]);
             const pubDateStr = dateMatch ? clean(dateMatch[1]) : new Date().toISOString();
             const pubDate = new Date(pubDateStr);
@@ -103,19 +166,12 @@ async function collectNews(env: Env) {
               if (!isPolitics(title)) { filtered++; continue; }
             }
 
-            // ПЕРЕВОДИМ ЗАГОЛОВОК (только для бантиков, где текст английский)
-            if (section === 'bantiki') {
-              title = await translateText(title, 'ru');
-            }
-
-            // Проверка на дубли (по первым 30 символам)
             const titlePrefix = title.substring(0, 30).toLowerCase();
             const existing = await env.DB.prepare(
               "SELECT id FROM news WHERE source_url = ? OR LOWER(SUBSTR(title, 1, 30)) = ?"
             ).bind(link, titlePrefix).first();
 
             if (!existing) {
-              // Сохраняем переведенный заголовок
               await env.DB.prepare(
                 "INSERT INTO news (title, content, source_url, source_name, category, section, published_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
               ).bind(title, "", link, feed.source, feed.cat, section, pubDate.toISOString()).run();
@@ -132,5 +188,6 @@ async function collectNews(env: Env) {
 
   await processRSS(RSS_BANTIKI, 'bantiki');
   await processRSS(RSS_POLITICS, 'politics');
+
   return messages;
 }
