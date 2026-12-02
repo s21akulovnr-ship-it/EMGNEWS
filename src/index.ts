@@ -12,10 +12,13 @@ const RSS_BANTIKI = [
   { url: "https://www.sciencedaily.com/rss/strange_offbeat.xml", source: "ScienceDaily", cat: "Удивительное" },
   { url: "https://www.nasa.gov/rss/dyn/breaking_news.rss", source: "NASA", cat: "Космос" },
   { url: "https://api.quantamagazine.org/feed/", source: "Quanta", cat: "Наука" },
-  { url: "https://daily.afisha.ru/export/rss/google_newsstand/", source: "Афиша Daily", cat: "Культура" },
   { url: "https://gorillagazette.co.uk/feed.xml", source: "Gorilla Gazette", cat: "Удивительное" },
   { url: "https://www.atlasobscura.com/feeds/latest", source: "Atlas Obscura", cat: "Удивительное" },
   { url: "https://www.mentalfloss.com/rss.xml", source: "Mental Floss", cat: "Удивительное" }
+];
+
+const RSS_AFISHA = [
+  { url: "https://daily.afisha.ru/export/rss/google_newsstand/", source: "Афиша Daily", cat: "Афиша" }
 ];
 
 const RSS_POLITICS = [
@@ -72,7 +75,8 @@ function isBantikiSource(sourceName: string): boolean {
   return RSS_BANTIKI.some(feed => feed.source === String(sourceName || ""));
 }
 
-function resolveNewsSection(aiSection: string, title: string, sourceText: string, sourceName = ""): "politics" | "bantiki" | "all" | "review" {
+function resolveNewsSection(aiSection: string, title: string, sourceText: string, sourceName = ""): "politics" | "bantiki" | "all" | "afisha" | "review" {
+  if (aiSection === "afisha" || sourceName === "Афиша Daily") return aiSection === "afisha" ? "afisha" : "review";
   const politicalSignal = hasPoliticalSignal(title + " " + sourceText);
 
   // Жёсткая изоляция источников: политические RSS не идут в «Бантики»,
@@ -251,8 +255,8 @@ async function ensureSchema(env: Env) {
   schemaReady = true;
 }
 
-async function rewriteWithAI(title: string, sourceText: string, apiKey: string): Promise<{ success: boolean, title: string, text: string, category: string, section: string, publish: boolean, error?: string }> {
-  const prompt = `Ты — строгий редактор новостного издания.
+async function rewriteWithAI(title: string, sourceText: string, apiKey: string, mode: "news" | "afisha" = "news"): Promise<{ success: boolean, title: string, text: string, category: string, section: string, publish: boolean, error?: string }> {
+  const prompt = mode === "afisha" ? `Ты — редактор городской афиши.\nРаботай ИСКЛЮЧИТЕЛЬНО с текстом источника ниже. Не используй внешние знания, догадки и типичные сведения. Не придумывай даты, время, адреса, цены, имена, программу или организаторов.\nИз исходного материала подготовь ОДИН самостоятельный новостной сюжет об одном конкретном мероприятии. Если источник описывает подборку, выбери одно конкретное событие, о котором в тексте больше всего фактов; не объединяй разные события в одну новость.\nНапиши связный текст примерно на 7–8 строк (ориентир 90–130 слов), в стиле короткой редакционной новости, а не рекламного объявления или сухой карточки. Дай новостной заголовок. Объясни, что произойдёт и чем событие интересно, только если это прямо следует из источника. Даты, время, место и цену укажи только при наличии в источнике.\nЕсли невозможно составить содержательную новость об одном конкретном событии, верни publish=false.\nВерни ТОЛЬКО JSON: {"title":"заголовок","content":"текст новости","category":"Культура","section":"afisha","publish":true или false}.\nЗаголовок источника:\n${title}\nПолный текст источника:\n${sourceText}` : `Ты — строгий редактор новостного издания.
 РАБОТАЙ ТОЛЬКО С ТЕКСТОМ ИСХОДНОЙ НОВОСТИ НИЖЕ. Он является единственным источником фактов.
 Запрещено использовать внешние знания, память, догадки, типичные детали, фоновые сведения и выводы, которых прямо нет в исходном тексте.
 Не добавляй имена, должности, даты, цифры, причины, последствия, оценки, прогнозы или реакции, отсутствующие в исходнике.
@@ -299,7 +303,7 @@ ${sourceText}`;
     const parsed = JSON.parse(output);
     const categories = ["Политика","Экономика","Общество","Международное","Культура","Наука","Технологии","Космос","Удивительное","Спорт","Происшествия","Авто","Туризм","Здоровье"];
     if (!categories.includes(String(parsed.category))) throw new Error("AI вернул категорию вне разрешённого списка");
-    if (parsed.section !== "politics" && parsed.section !== "bantiki" && parsed.section !== "all" && parsed.section !== "review") throw new Error("AI вернул неизвестный раздел");
+    if (parsed.section !== "politics" && parsed.section !== "bantiki" && parsed.section !== "all" && parsed.section !== "afisha" && parsed.section !== "review") throw new Error("AI вернул неизвестный раздел");
     if (typeof parsed.publish !== "boolean") throw new Error("AI не указал publish true/false");
     const category = String(parsed.category);
     const section = parsed.section;
@@ -483,7 +487,7 @@ async function retryPending(env: Env) {
       insufficientSourceText++;
       continue;
     }
-    const ai = await rewriteWithAI(rawTitle, rawContent, env.DEEPSEEK_API_KEY);
+    const ai = await rewriteWithAI(rawTitle, rawContent, env.DEEPSEEK_API_KEY, String(row.source_name || "") === "Афиша Daily" ? "afisha" : "news");
     const section = ai.success ? resolveNewsSection(ai.section, rawTitle, rawContent, String(row.source_name || "")) : "review";
     if (ai.success && ai.publish && section !== "review") {
       await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
@@ -516,7 +520,7 @@ async function reviewPublished(env: Env) {
       movedToReview++;
       continue;
     }
-    const ai = await rewriteWithAI(rawTitle, rawContent, env.DEEPSEEK_API_KEY);
+    const ai = await rewriteWithAI(rawTitle, rawContent, env.DEEPSEEK_API_KEY, String(row.source_name || "") === "Афиша Daily" ? "afisha" : "news");
     if (!ai.success) { errors++; continue; }
     checked++;
     const section = resolveNewsSection(ai.section, rawTitle, rawContent, String(row.source_name || ""));
@@ -616,7 +620,7 @@ const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url
                 filtered++;
                 console.log("Sent to review: insufficient source text", newId, link);
               } else if (env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY !== "") {
-                const aiResult = await rewriteWithAI(title, sourceText, env.DEEPSEEK_API_KEY);
+                const aiResult = await rewriteWithAI(title, sourceText, env.DEEPSEEK_API_KEY, section === "afisha" ? "afisha" : "news");
                 const finalSection = aiResult.success ? resolveNewsSection(aiResult.section, title, sourceText, feed.source) : "review";
                 if (aiResult.success && aiResult.publish && finalSection !== "review") {
                   await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
