@@ -135,7 +135,7 @@ export default {
   }
 };
 
-async function rewriteWithAI(title: string, description: string, apiKey: string): Promise<{ success: boolean, text: string, error?: string }> {
+async function rewriteWithAI(title: string, description: string, apiKey: string): Promise<{ success: boolean, title: string, text: string, error?: string }> {
   const prompt = `Ты — редактор новостной редакции «ЭФИР». Подготовь полноценный новостной сюжет на русском языке из 6–7 содержательных предложений.
 СТРОГИЕ ПРАВИЛА:
 1. Используй ИСКЛЮЧИТЕЛЬНО факты из предоставленного заголовка и текста источника. Ничего не додумывай и не добавляй фоновые сведения от себя.
@@ -143,7 +143,7 @@ async function rewriteWithAI(title: string, description: string, apiKey: string)
 3. Если исходный материал на иностранном языке — обязательно переведи его на естественный русский язык, не оставляя иностранные фразы без необходимости.
 4. Не повторяй одну мысль разными словами, не добавляй оценок, прогнозов, предположений и неподтверждённых деталей.
 5. Если исходник слишком короткий для 6–7 предложений, напиши столько содержательных предложений, сколько позволяют факты. Не заполняй объём выдумками.
-6. Не пиши заголовок повторно. Верни только текст сюжета.
+6. Переведи заголовок на русский, если он иностранный. Верни результат строго в формате: первая строка — готовый русский заголовок, со второй строки — текст сюжета. Не добавляй метки «Заголовок» или пояснения.
 Заголовок источника: ${title}
 Материал источника: ${description}`;
 
@@ -166,7 +166,11 @@ async function rewriteWithAI(title: string, description: string, apiKey: string)
     }
     
     const data = await response.json();
-    return { success: true, text: data.choices[0].message.content.trim() };
+    const output = String(data.choices?.[0]?.message?.content || "").trim();
+    const lines = output.split(/\\r?\\n/);
+    const translatedTitle = (lines.shift() || title).replace(/^Заголовок:\\s*/i, "").trim() || title;
+    const story = lines.join("\\n").trim();
+    return { success: true, title: translatedTitle, text: story || output };
   } catch (e: any) {
     return { success: false, text: "", error: e.message };
   }
@@ -263,7 +267,7 @@ async function collectAndProcess(env: Env) {
               if (env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY !== "") {
                 const aiResult = await rewriteWithAI(title, description || title, env.DEEPSEEK_API_KEY);
                 if (aiResult.success) {
-                  await env.DB.prepare("UPDATE news SET title = ?, content = ?, processed = 1 WHERE id = ?").bind(title, aiResult.text, newId).run();
+                  await env.DB.prepare("UPDATE news SET title = ?, content = ?, processed = 1 WHERE id = ?").bind(aiResult.title, aiResult.text, newId).run();
                 } else {
                   aiErrors++;
                   console.error("AI Error:", aiResult.error);
