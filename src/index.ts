@@ -432,7 +432,7 @@ async function collectAndProcess(env: Env) {
             if (pubDate < twoDaysAgo) continue;
             if (!link || !title) continue;
 
-remove title-only politics filter            const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(link).first();
+const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(link).first();
             const recentExisting = await env.DB.prepare(
               "SELECT title, content FROM news WHERE section = ? AND published_at >= ? AND processed = 1 ORDER BY published_at DESC LIMIT 250"
             ).bind(section, new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()).all();
