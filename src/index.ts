@@ -64,9 +64,16 @@ function hasPoliticalSignal(text: string): boolean {
   return signals.some(signal => value.includes(signal));
 }
 
-function resolveNewsSection(aiSection: string, title: string, sourceText: string): "politics" | "bantiki" | "all" | "review" {
+function isPoliticsSource(sourceName: string): boolean {
+  return RSS_POLITICS.some(feed => feed.source === String(sourceName || ""));
+}
+
+function resolveNewsSection(aiSection: string, title: string, sourceText: string, sourceName = ""): "politics" | "bantiki" | "all" | "review" {
   // Политические признаки имеют приоритет над любым ответом модели.
   if (aiSection === "politics" || hasPoliticalSignal(title + " " + sourceText)) return "politics";
+  // Жёсткое правило происхождения: материалы из политических RSS-источников
+  // никогда не могут попасть в «Бантики», даже если так решила модель.
+  if (isPoliticsSource(sourceName) && aiSection === "bantiki") return "all";
   if (aiSection === "bantiki") return "bantiki";
   // Проверенная новость, не подходящая под тематические критерии разделов, идёт в общую ленту.
   if (aiSection === "all") return "all";
@@ -443,7 +450,7 @@ async function retryPending(env: Env) {
   // Старые записи, в которых сохранился только заголовок, нельзя отдавать модели как полноценную новость.
   if (!env.DEEPSEEK_API_KEY) return { attempted: 0, published: 0, sent_to_review: 0, errors: 0, insufficient_source_text: 0 };
   const result = await env.DB.prepare(
-    "SELECT id, raw_title, raw_content FROM news WHERE processed = 0 AND duplicate_of IS NULL AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND length(trim(raw_content)) > 0 AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 30"
+    "SELECT id, raw_title, raw_content, source_name FROM news WHERE processed = 0 AND duplicate_of IS NULL AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND length(trim(raw_content)) > 0 AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 30"
   ).all();
   let attempted = 0;
   let published = 0;
@@ -461,7 +468,7 @@ async function retryPending(env: Env) {
       continue;
     }
     const ai = await rewriteWithAI(rawTitle, rawContent, env.DEEPSEEK_API_KEY);
-    const section = ai.success ? resolveNewsSection(ai.section, rawTitle, rawContent) : "review";
+    const section = ai.success ? resolveNewsSection(ai.section, rawTitle, rawContent, String(row.source_name || "")) : "review";
     if (ai.success && ai.publish && section !== "review") {
       await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
         .bind(ai.title, ai.text, ai.category, section, row.id).run();
@@ -481,7 +488,7 @@ async function retryPending(env: Env) {
 async function reviewPublished(env: Env) {
   if (!env.DEEPSEEK_API_KEY) return { checked: 0, updated: 0, moved_to_review: 0, errors: 0 };
   const result = await env.DB.prepare(
-    "SELECT id, raw_title, raw_content FROM news WHERE processed = 1 AND editorial_status = 'published' AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND (last_reviewed_at IS NULL OR last_reviewed_at < ?) ORDER BY id DESC LIMIT 10"
+    "SELECT id, raw_title, raw_content, source_name FROM news WHERE processed = 1 AND editorial_status = 'published' AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND (last_reviewed_at IS NULL OR last_reviewed_at < ?) ORDER BY id DESC LIMIT 10"
   ).bind(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()).all();
   let checked = 0, updated = 0, movedToReview = 0, errors = 0;
   for (const row of (result.results || []) as any[]) {
@@ -496,7 +503,7 @@ async function reviewPublished(env: Env) {
     const ai = await rewriteWithAI(rawTitle, rawContent, env.DEEPSEEK_API_KEY);
     if (!ai.success) { errors++; continue; }
     checked++;
-    const section = resolveNewsSection(ai.section, rawTitle, rawContent);
+    const section = resolveNewsSection(ai.section, rawTitle, rawContent, String(row.source_name || ""));
     if (!ai.publish || section === "review") {
       await env.DB.prepare("UPDATE news SET processed = 0, editorial_status = 'review', section = 'review', last_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(row.id).run();
       movedToReview++;
@@ -594,7 +601,7 @@ const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url
                 console.log("Sent to review: insufficient source text", newId, link);
               } else if (env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY !== "") {
                 const aiResult = await rewriteWithAI(title, sourceText, env.DEEPSEEK_API_KEY);
-                const finalSection = aiResult.success ? resolveNewsSection(aiResult.section, title, sourceText) : "review";
+                const finalSection = aiResult.success ? resolveNewsSection(aiResult.section, title, sourceText, feed.source) : "review";
                 if (aiResult.success && aiResult.publish && finalSection !== "review") {
                   await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
                     .bind(aiResult.title, aiResult.text, aiResult.category, finalSection, newId).run();
