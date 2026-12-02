@@ -59,10 +59,20 @@ export default {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             processed INTEGER DEFAULT 0,
             duplicate_of INTEGER DEFAULT NULL,
+            raw_title TEXT,
+            raw_content TEXT,
+            editorial_status TEXT DEFAULT 'pending',
+            last_reviewed_at DATETIME DEFAULT NULL,
             UNIQUE(source_url)
           )
         `).run();
-        try { await env.DB.prepare("ALTER TABLE news ADD COLUMN duplicate_of INTEGER DEFAULT NULL").run(); } catch (_) { /* колонка уже существует */ }
+        for (const sql of [
+          "ALTER TABLE news ADD COLUMN duplicate_of INTEGER DEFAULT NULL",
+          "ALTER TABLE news ADD COLUMN raw_title TEXT",
+          "ALTER TABLE news ADD COLUMN raw_content TEXT",
+          "ALTER TABLE news ADD COLUMN editorial_status TEXT DEFAULT 'pending'",
+          "ALTER TABLE news ADD COLUMN last_reviewed_at DATETIME DEFAULT NULL"
+        ]) { try { await env.DB.prepare(sql).run(); } catch (_) {} }
         return new Response("Таблица обновлена!");
       } catch (e: any) {
         return new Response("Ошибка: " + e.message, { status: 500 });
@@ -142,26 +152,34 @@ export default {
 let schemaReady = false;
 async function ensureSchema(env: Env) {
   if (schemaReady) return;
-  try {
-    await env.DB.prepare("ALTER TABLE news ADD COLUMN duplicate_of INTEGER DEFAULT NULL").run();
-  } catch (_) {
-    // Колонка уже существует.
-  }
+  const migrations = [
+    "ALTER TABLE news ADD COLUMN duplicate_of INTEGER DEFAULT NULL",
+    "ALTER TABLE news ADD COLUMN raw_title TEXT",
+    "ALTER TABLE news ADD COLUMN raw_content TEXT",
+    "ALTER TABLE news ADD COLUMN editorial_status TEXT DEFAULT 'pending'",
+    "ALTER TABLE news ADD COLUMN last_reviewed_at DATETIME DEFAULT NULL"
+  ];
+  for (const sql of migrations) { try { await env.DB.prepare(sql).run(); } catch (_) {} }
   schemaReady = true;
 }
 
-async function rewriteWithAI(title: string, description: string, apiKey: string): Promise<{ success: boolean, title: string, text: string, error?: string }> {
-  const prompt = `Ты — редактор новостной редакции «ЭФИР». Подготовь полноценный новостной сюжет на русском языке из 6–7 содержательных предложений.
-СТРОГИЕ ПРАВИЛА:
-1. Не используй внешние знания, догадки, типичные для новостей детали или предположения. Если факт прямо не указан в исходнике, его нельзя включать.
-2. Используй ИСКЛЮЧИТЕЛЬНО факты из предоставленного заголовка и текста источника. Ничего не додумывай и не добавляй фоновые сведения от себя.
-3. Сохраняй имена, должности, даты, числа, географию, причинно-следственные связи и степень достоверности утверждений.
-4. Если исходный материал на иностранном языке — обязательно переведи его на естественный русский язык, не оставляя иностранные фразы без необходимости.
-5. Не повторяй одну мысль разными словами, не добавляй оценок, прогнозов, предположений и неподтверждённых деталей.
-6. Если исходник слишком короткий для 6–7 предложений, напиши столько содержательных предложений, сколько позволяют факты. Не заполняй объём выдумками.
-7. Переведи заголовок на русский, если он иностранный. Верни результат строго в формате: первая строка — готовый русский заголовок, со второй строки — текст сюжета. Не добавляй метки «Заголовок» или пояснения.
-Заголовок источника: ${title}
-Материал источника: ${description}`;
+async function rewriteWithAI(title: string, sourceText: string, apiKey: string): Promise<{ success: boolean, title: string, text: string, category: string, section: string, publish: boolean, error?: string }> {
+  const prompt = `Ты — строгий редактор новостного издания.
+РАБОТАЙ ТОЛЬКО С ТЕКСТОМ ИСХОДНОЙ НОВОСТИ НИЖЕ. Он является единственным источником фактов.
+Запрещено использовать внешние знания, память, догадки, типичные детали, фоновые сведения и выводы, которых прямо нет в исходном тексте.
+Не добавляй имена, должности, даты, цифры, причины, последствия, оценки, прогнозы или реакции, отсутствующие в исходнике.
+Переведи иностранный текст на естественный русский, сохраняя точный смысл и степень достоверности. Все заявления и обвинения обязательно оставляй с атрибуцией.
+Сделай краткий, ясный новостной текст. Не растягивай короткий источник: используй только столько предложений, сколько позволяют факты.
+Если исходник не содержит достаточно конкретных фактов для самостоятельной новости, верни publish=false. Не пытайся его дополнять.
+Выбери category строго из списка: Политика, Экономика, Общество, Международное, Культура, Наука, Технологии, Космос, Удивительное, Спорт, Происшествия, Авто, Туризм, Здоровье.
+Выбери section: "politics" только если основная тема текста — политика, государственное управление, дипломатия, международные отношения, санкции, выборы, законы или действия государственных органов. Во всех остальных случаях — "bantiki".
+Никаких фраз от имени редакции, анонсов следующих выпусков, экспертных комментариев или заключений.
+Верни ТОЛЬКО корректный JSON без Markdown и пояснений:
+{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics или bantiki","publish":true или false}
+Заголовок источника:
+${title}
+Полный текст источника:
+${sourceText}`;
 
   try {
     const response = await fetch('https://api.deepseek.com/chat/completions', {
@@ -169,29 +187,31 @@ async function rewriteWithAI(title: string, description: string, apiKey: string)
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
       body: JSON.stringify({
         model: 'deepseek-flash',
-            thinking: { type: 'disabled' },
+        thinking: { type: 'disabled' },
         messages: [{ role: 'user', content: prompt }],
-        temperature: 0.2,
-        max_tokens: 650
+        temperature: 0.1,
+        max_tokens: 750
       })
     });
-
     if (!response.ok) {
       const errorText = await response.text();
-      return { success: false, text: "", error: `HTTP ${response.status}: ${errorText}` };
+      return { success: false, title, text: "", category: "", section: "", publish: false, error: `HTTP ${response.status}: ${errorText}` };
     }
-    
-    const data = await response.json();
-    const output = String(data.choices?.[0]?.message?.content || "").trim();
-    const lines = output.split(/\r?\n/);
-    const translatedTitle = (lines.shift() || title).replace(/^Заголовок:\s*/i, "").trim() || title;
-    const story = lines.join("\n").trim();
-    return { success: true, title: translatedTitle, text: story || output };
+    const data: any = await response.json();
+    let output = String(data.choices?.[0]?.message?.content || "").trim();
+    output = output.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
+    const parsed = JSON.parse(output);
+    const categories = ["Политика","Экономика","Общество","Международное","Культура","Наука","Технологии","Космос","Удивительное","Спорт","Происшествия","Авто","Туризм","Здоровье"];
+    const category = categories.includes(String(parsed.category)) ? String(parsed.category) : "Общество";
+    const section = parsed.section === "politics" ? "politics" : "bantiki";
+    const resultTitle = String(parsed.title || "").trim();
+    const resultText = String(parsed.content || "").trim();
+    if (!resultTitle || !resultText) throw new Error("AI вернул пустой заголовок или текст");
+    return { success: true, title: resultTitle, text: resultText, category, section, publish: parsed.publish === true };
   } catch (e: any) {
-    return { success: false, text: "", error: e.message };
+    return { success: false, title, text: "", category: "", section: "", publish: false, error: e.message };
   }
 }
-
 function normalizeForComparison(value: string): string[] {
   const stopWords = new Set(["это","этот","эта","эти","также","после","перед","который","которая","которые","the","and","for","with","that","this","from","have","has","will","was","were","are","into","about","что","как","для","при","его","ее","они","она","это","или","над","под","был","была","были"]);
   return (value || "").toLowerCase()
@@ -295,18 +315,44 @@ async function translateLegacyTitles(env: Env) {
 async function retryPending(env: Env) {
   if (!env.DEEPSEEK_API_KEY) return { retried: 0, errors: 0 };
   const result = await env.DB.prepare(
-    "SELECT id, title, content FROM news WHERE processed = 0 AND duplicate_of IS NULL ORDER BY id ASC LIMIT 3"
+    "SELECT id, raw_title, raw_content FROM news WHERE processed = 0 AND duplicate_of IS NULL AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 3"
   ).all();
   let retried = 0;
   let errors = 0;
   for (const row of (result.results || []) as any[]) {
-    const ai = await rewriteWithAI(String(row.title || ""), String(row.content || ""), env.DEEPSEEK_API_KEY);
-    if (ai.success) {
-      await env.DB.prepare("UPDATE news SET title = ?, content = ?, processed = 1 WHERE id = ?").bind(ai.title, ai.text, row.id).run();
+    const ai = await rewriteWithAI(String(row.raw_title || ""), String(row.raw_content || ""), env.DEEPSEEK_API_KEY);
+    if (ai.success && ai.publish) {
+      await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
+        .bind(ai.title, ai.text, ai.category, ai.section, row.id).run();
       retried++;
+    } else if (ai.success) {
+      await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0 WHERE id = ?").bind(row.id).run();
     } else errors++;
   }
   return { retried, errors };
+}
+
+
+async function reviewPublished(env: Env) {
+  if (!env.DEEPSEEK_API_KEY) return { checked: 0, updated: 0, moved_to_review: 0, errors: 0 };
+  const result = await env.DB.prepare(
+    "SELECT id, raw_title, raw_content FROM news WHERE processed = 1 AND editorial_status = 'published' AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND (last_reviewed_at IS NULL OR last_reviewed_at < ?) ORDER BY published_at DESC LIMIT 3"
+  ).bind(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()).all();
+  let checked = 0, updated = 0, movedToReview = 0, errors = 0;
+  for (const row of (result.results || []) as any[]) {
+    const ai = await rewriteWithAI(String(row.raw_title || ""), String(row.raw_content || ""), env.DEEPSEEK_API_KEY);
+    if (!ai.success) { errors++; continue; }
+    checked++;
+    if (!ai.publish) {
+      await env.DB.prepare("UPDATE news SET processed = 0, editorial_status = 'review', last_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(row.id).run();
+      movedToReview++;
+    } else {
+      await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, last_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .bind(ai.title, ai.text, ai.category, ai.section, row.id).run();
+      updated++;
+    }
+  }
+  return { checked, updated, moved_to_review: movedToReview, errors };
 }
 
 async function collectAndProcess(env: Env) {
@@ -370,16 +416,20 @@ async function collectAndProcess(env: Env) {
             const duplicate = !!exactExisting || isSameStory(title, description || title, recentExisting.results || []);
 
             if (!duplicate) {
+              const sourceText = description || title;
               const insertResult = await env.DB.prepare(
-                "INSERT INTO news (title, content, source_url, source_name, category, section, published_at, processed) VALUES (?, ?, ?, ?, ?, ?, ?, 0)"
-              ).bind(title, description || title, link, feed.source, feed.cat, section, pubDate.toISOString()).run();
+                "INSERT INTO news (title, content, raw_title, raw_content, source_url, source_name, category, section, published_at, processed, editorial_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'pending')"
+              ).bind(title, sourceText, title, sourceText, link, feed.source, feed.cat, section, pubDate.toISOString()).run();
               
               const newId = insertResult.meta.last_row_id;
 
               if (env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY !== "") {
-                const aiResult = await rewriteWithAI(title, description || title, env.DEEPSEEK_API_KEY);
-                if (aiResult.success) {
-                  await env.DB.prepare("UPDATE news SET title = ?, content = ?, processed = 1 WHERE id = ?").bind(aiResult.title, aiResult.text, newId).run();
+                const aiResult = await rewriteWithAI(title, sourceText, env.DEEPSEEK_API_KEY);
+                if (aiResult.success && aiResult.publish) {
+                  await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
+                    .bind(aiResult.title, aiResult.text, aiResult.category, aiResult.section, newId).run();
+                } else if (aiResult.success) {
+                  await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0 WHERE id = ?").bind(newId).run();
                 } else {
                   aiErrors++;
                   console.error("AI Error:", aiResult.error);
@@ -400,8 +450,9 @@ async function collectAndProcess(env: Env) {
   await processRSS(RSS_POLITICS, 'politics');
 
   const pending = await retryPending(env);
+  const reviewed = await reviewPublished(env);
   const titles = await translateLegacyTitles(env);
   const dedup = await deduplicateRecent(env);
-  messages.push({ maintenance: { pending, titles, dedup } });
+  messages.push({ maintenance: { pending, reviewed, titles, dedup } });
   return messages;
 }
