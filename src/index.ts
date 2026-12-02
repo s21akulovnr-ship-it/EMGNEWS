@@ -3,7 +3,6 @@ export interface Env {
   ASSETS: Fetcher;
 }
 
-// Бантики (RSS)
 const RSS_BANTIKI = [
   { url: "https://www.sciencedaily.com/rss/top/science.xml", source: "ScienceDaily", cat: "Наука" },
   { url: "https://www.sciencedaily.com/rss/strange_offbeat.xml", source: "ScienceDaily", cat: "Удивительное" },
@@ -15,11 +14,9 @@ const RSS_BANTIKI = [
   { url: "https://www.mentalfloss.com/rss.xml", source: "Mental Floss", cat: "Удивительное" }
 ];
 
-// Политика (Российские RSS)
 const RSS_POLITICS = [
   { url: "http://tass.ru/rss/v2.xml", source: "ТАСС", cat: "Политика" },
   { url: "https://ria.ru/export/rss2/archive/index.xml", source: "РИА Новости", cat: "Политика" },
-  { url: "https://iz.ru/xml/rss/news.xml", source: "Известия", cat: "Политика" },
   { url: "https://lenta.ru/rss/news", source: "Лента.ру", cat: "Политика" },
   { url: "https://www.interfax.ru/rss.asp", source: "Интерфакс", cat: "Политика" }
 ];
@@ -28,7 +25,6 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    // Инициализация базы данных (добавляем колонку section, если её нет)
     if (url.pathname === '/api/init') {
       try {
         await env.DB.prepare(`
@@ -45,20 +41,18 @@ export default {
             UNIQUE(source_url)
           )
         `).run();
-        return new Response("Таблица обновлена (добавлено поле section)!");
+        return new Response("Таблица обновлена!");
       } catch (e: any) {
         return new Response("Ошибка: " + e.message, { status: 500 });
       }
     }
 
-    // Получение новостей по разделу
     if (url.pathname === '/api/news') {
       try {
         const section = url.searchParams.get('section') || 'bantiki';
         const { results } = await env.DB.prepare(
           "SELECT * FROM news WHERE section = ? ORDER BY published_at DESC LIMIT 20"
         ).bind(section).all();
-        
         return new Response(JSON.stringify(results), {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
         });
@@ -69,7 +63,6 @@ export default {
       }
     }
 
-    // Сбор новостей
     if (url.pathname === '/api/collect') {
       try {
         const results = await collectNews(env);
@@ -100,11 +93,22 @@ async function collectNews(env: Env) {
   const twoDaysAgo = new Date();
   twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
 
-  // Функция для обработки RSS
+  // Хелпер для очистки CDATA и HTML-сущностей
+  const clean = (str: string) => {
+    if (!str) return "";
+    return str
+      .replace(/<!\[CDATA\[|\]\]>/g, '')
+      .replace(/&quot;/g, '"')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .trim();
+  };
+
   async function processRSS(feeds: any[], section: string) {
     for (const feed of feeds) {
       try {
-        const response = await fetch(feed.url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; EMGNewsBot/1.0)" } });
+        const response = await fetch(feed.url, { headers: { "User-Agent": "Mozilla/5.0" } });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         
         const text = await response.text();
@@ -118,13 +122,16 @@ async function collectNews(env: Env) {
           const dateMatch = item.match(/<pubDate>(.*?)<\/pubDate>/);
 
           if (titleMatch && linkMatch) {
-            const title = titleMatch[1].replace(/<!\[CDATA\[|\]\]>/g, '').trim();
-            const link = linkMatch[1].trim();
-            const description = descMatch ? descMatch[1].replace(/<!\[CDATA\[|\]\]>/g, '').trim() : "";
-            const pubDateStr = dateMatch ? dateMatch[1] : new Date().toISOString();
+            const title = clean(titleMatch[1]);
+            const link = clean(linkMatch[1]);
+            const description = descMatch ? clean(descMatch[1]) : "";
+            const pubDateStr = dateMatch ? clean(dateMatch[1]) : new Date().toISOString();
             const pubDate = new Date(pubDateStr);
 
             if (pubDate < twoDaysAgo) continue;
+
+            // Пропускаем, если нет ссылки или текста (защита от пустых карточек)
+            if (!link || (!description && !title)) continue;
 
             const existing = await env.DB.prepare(
               "SELECT id FROM news WHERE source_url = ? OR title = ?"
@@ -133,7 +140,7 @@ async function collectNews(env: Env) {
             if (!existing) {
               await env.DB.prepare(
                 "INSERT INTO news (title, content, source_url, source_name, category, section, published_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
-              ).bind(title, description, link, feed.source, feed.cat, section, pubDate.toISOString()).run();
+              ).bind(title, description || "Текст новости доступен по ссылке.", link, feed.source, feed.cat, section, pubDate.toISOString()).run();
               added++;
             }
           }
