@@ -402,9 +402,13 @@ async function translateLegacyTitles(env: Env) {
 }
 
 async function retryPending(env: Env) {
-  if (!env.DEEPSEEK_API_KEY) return { attempted: 0, published: 0, sent_to_review: 0, errors: 0 };
+  // Старые записи, в которых сохранился только заголовок, нельзя отдавать модели как полноценную новость.
+  const insufficient = await env.DB.prepare(
+    "UPDATE news SET editorial_status = 'review' WHERE processed = 0 AND duplicate_of IS NULL AND COALESCE(editorial_status, 'pending') = 'pending' AND (raw_content IS NULL OR length(trim(raw_content)) < 350)"
+  ).run();
+  if (!env.DEEPSEEK_API_KEY) return { attempted: 0, published: 0, sent_to_review: 0, errors: 0, insufficient_source_text: insufficient.meta?.changes || 0 };
   const result = await env.DB.prepare(
-    "SELECT id, raw_title, raw_content FROM news WHERE processed = 0 AND duplicate_of IS NULL AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 10"
+    "SELECT id, raw_title, raw_content FROM news WHERE processed = 0 AND duplicate_of IS NULL AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND length(trim(raw_content)) >= 350 AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 10"
   ).all();
   let attempted = 0;
   let published = 0;
@@ -428,7 +432,7 @@ async function retryPending(env: Env) {
       console.error("Pending AI Error:", row.id, ai.error);
     }
   }
-  return { attempted, published, sent_to_review: sentToReview, errors };
+  return { attempted, published, sent_to_review: sentToReview, errors, insufficient_source_text: insufficient.meta?.changes || 0 };
 }
 
 
