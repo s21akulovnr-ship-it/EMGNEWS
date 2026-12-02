@@ -76,7 +76,7 @@ function isBantikiSource(sourceName: string): boolean {
 }
 
 function resolveNewsSection(aiSection: string, title: string, sourceText: string, sourceName = ""): "politics" | "bantiki" | "all" | "afisha" | "review" {
-  if (sourceName === "Афиша Daily") return aiSection === "afisha" ? "afisha" : "review";
+  if (["Афиша Daily", "КП Афиша", "The City"].includes(sourceName)) return aiSection === "afisha" ? "afisha" : "review";
   if (aiSection === "afisha") return "review";
   const politicalSignal = hasPoliticalSignal(title + " " + sourceText);
 
@@ -524,7 +524,7 @@ async function retryPending(env: Env) {
       insufficientSourceText++;
       continue;
     }
-    const ai = await rewriteWithAI(rawTitle, rawContent, env.DEEPSEEK_API_KEY, String(row.source_name || "") === "Афиша Daily" ? "afisha" : "news");
+    const ai = await rewriteWithAI(rawTitle, rawContent, env.DEEPSEEK_API_KEY, ["Афиша Daily", "КП Афиша", "The City"].includes(String(row.source_name || "")) ? "afisha" : "news");
     const section = ai.success ? resolveNewsSection(ai.section, rawTitle, rawContent, String(row.source_name || "")) : "review";
     if (ai.success && ai.publish && section !== "review") {
       await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
