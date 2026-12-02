@@ -202,8 +202,11 @@ ${sourceText}`;
     output = output.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
     const parsed = JSON.parse(output);
     const categories = ["Политика","Экономика","Общество","Международное","Культура","Наука","Технологии","Космос","Удивительное","Спорт","Происшествия","Авто","Туризм","Здоровье"];
-    const category = categories.includes(String(parsed.category)) ? String(parsed.category) : "Общество";
-    const section = parsed.section === "politics" ? "politics" : "bantiki";
+    if (!categories.includes(String(parsed.category))) throw new Error("AI вернул категорию вне разрешённого списка");
+    if (parsed.section !== "politics" && parsed.section !== "bantiki") throw new Error("AI вернул неизвестный раздел");
+    if (typeof parsed.publish !== "boolean") throw new Error("AI не указал publish true/false");
+    const category = String(parsed.category);
+    const section = parsed.section;
     const resultTitle = String(parsed.title || "").trim();
     const resultText = String(parsed.content || "").trim();
     if (!resultTitle || !resultText) throw new Error("AI вернул пустой заголовок или текст");
@@ -315,7 +318,7 @@ async function translateLegacyTitles(env: Env) {
 async function retryPending(env: Env) {
   if (!env.DEEPSEEK_API_KEY) return { retried: 0, errors: 0 };
   const result = await env.DB.prepare(
-    "SELECT id, raw_title, raw_content FROM news WHERE processed = 0 AND duplicate_of IS NULL AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 3"
+    "SELECT id, raw_title, raw_content FROM news WHERE processed = 0 AND duplicate_of IS NULL AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 3"
   ).all();
   let retried = 0;
   let errors = 0;
@@ -405,11 +408,7 @@ async function collectAndProcess(env: Env) {
             if (pubDate < twoDaysAgo) continue;
             if (!link || !title) continue;
 
-            if (section === 'politics') {
-              if (!isPolitics(title)) { filtered++; continue; }
-            }
-
-            const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(link).first();
+remove title-only politics filter            const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(link).first();
             const recentExisting = await env.DB.prepare(
               "SELECT title, content FROM news WHERE section = ? AND published_at >= ? AND processed = 1 ORDER BY published_at DESC LIMIT 250"
             ).bind(section, new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()).all();
