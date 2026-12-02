@@ -64,11 +64,12 @@ function hasPoliticalSignal(text: string): boolean {
   return signals.some(signal => value.includes(signal));
 }
 
-function resolveNewsSection(aiSection: string, title: string, sourceText: string): "politics" | "bantiki" | "review" {
+function resolveNewsSection(aiSection: string, title: string, sourceText: string): "politics" | "bantiki" | "all" | "review" {
   // Политические признаки имеют приоритет над любым ответом модели.
   if (aiSection === "politics" || hasPoliticalSignal(title + " " + sourceText)) return "politics";
-  // Не превращаем «Бантики» в общий раздел для всего неполитического.
   if (aiSection === "bantiki") return "bantiki";
+  // Проверенная новость, не подходящая под тематические критерии разделов, идёт в общую ленту.
+  if (aiSection === "all") return "all";
   return "review";
 }
 
@@ -138,9 +139,13 @@ export default {
         const section = url.searchParams.get('section') || 'bantiki';
         const limit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
         const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
-        const { results } = await env.DB.prepare(
-          "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
-        ).bind(section, limit, offset).all();
+        const query = section === 'all'
+          ? "SELECT * FROM news WHERE processed = 1 AND duplicate_of IS NULL AND section IN ('bantiki', 'politics', 'all') ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
+          : "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?";
+        const statement = env.DB.prepare(query);
+        const { results } = section === 'all'
+          ? await statement.bind(limit, offset).all()
+          : await statement.bind(section, limit, offset).all();
         return new Response(JSON.stringify(results), {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
         });
@@ -235,14 +240,15 @@ async function rewriteWithAI(title: string, sourceText: string, apiKey: string):
 СНАЧАЛА определи редакционную пригодность и раздел. Это два разных решения.
 section="politics" — если главная тема: политика, государственное управление, действия государственных органов, официальные заявления политиков/чиновников, дипломатия, международные отношения, санкции, выборы, законы, политические конфликты.
 section="bantiki" — ТОЛЬКО если это достоверная необычная, удивительная, забавная или познавательная история, вызывающая эффект «Ничего себе!». Подходят: научные открытия и достоверные археологические загадки; необычные явления природы и истории животных; культура и история с неожиданным сюжетом; технологии и изобретения; необычные человеческие истории; забавные случаи, ошибки и совпадения; необычные инициативы жителей, самоорганизация и социальные проекты; нестандартные городские инициативы, если сама история действительно необычна.
-section="review" и publish=false — если новость не является политической и не отвечает критериям «Бантиков». Не пытайся пристроить её в «Бантики» только потому, что она не политика.
+section="all" — если это полноценная, достоверная и редакционно пригодная новость, но она не относится ни к политике, ни к тематике «Бантиков». Например, обычные происшествия, общественные, экономические, городские и другие новости. Это не корзина для непроверенных текстов: исходник должен содержать достаточные факты, а пересказ — строго им соответствовать.
+section="review" и publish=false — если исходника недостаточно, факты нельзя надёжно изложить или материал вообще не является пригодной новостью. Не отправляй такую запись в публичные разделы.
 ОБЯЗАТЕЛЬНО НЕ ПУБЛИКОВАТЬ в «Бантиках»: обычную новостную хронику; сообщения о ранениях, гибели, атаках БПЛА, обстрелах и военных инцидентах; бытовые происшествия; обычную криминальную хронику; трагедии; рутинные финансовые, биржевые и корпоративные новости; обычные заявления, отчёты и административную рутину; обычные спортивные результаты; погоду и болезни; сплетни и обычные скандалы знаменитостей.
 Строго запрещены мистика, паранормальные явления, НЛО без подтверждений, псевдонаука и конспирология. Допустимы только подтверждённые научные загадки и археологические тайны.
 Необычная инициатива мэра или чиновника может быть «Бантиками» только тогда, когда в центре материала — необычная общественная история, а не политическое заявление или административная рутина.
 Если не уверен, подходит ли материал для «Бантиков», выбирай section="review" и publish=false.
 Никаких фраз от имени редакции, анонсов следующих выпусков, экспертных комментариев или заключений.
 Верни ТОЛЬКО корректный JSON без Markdown и пояснений:
-{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics, bantiki или review","publish":true или false}
+{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics, bantiki, all или review","publish":true или false}
 Заголовок источника:
 ${title}
 Полный текст источника:
@@ -270,7 +276,7 @@ ${sourceText}`;
     const parsed = JSON.parse(output);
     const categories = ["Политика","Экономика","Общество","Международное","Культура","Наука","Технологии","Космос","Удивительное","Спорт","Происшествия","Авто","Туризм","Здоровье"];
     if (!categories.includes(String(parsed.category))) throw new Error("AI вернул категорию вне разрешённого списка");
-    if (parsed.section !== "politics" && parsed.section !== "bantiki" && parsed.section !== "review") throw new Error("AI вернул неизвестный раздел");
+    if (parsed.section !== "politics" && parsed.section !== "bantiki" && parsed.section !== "all" && parsed.section !== "review") throw new Error("AI вернул неизвестный раздел");
     if (typeof parsed.publish !== "boolean") throw new Error("AI не указал publish true/false");
     const category = String(parsed.category);
     const section = parsed.section;
