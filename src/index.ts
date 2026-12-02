@@ -58,9 +58,11 @@ export default {
             published_at DATETIME NOT NULL,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             processed INTEGER DEFAULT 0,
+            duplicate_of INTEGER DEFAULT NULL,
             UNIQUE(source_url)
           )
         `).run();
+        try { await env.DB.prepare("ALTER TABLE news ADD COLUMN duplicate_of INTEGER DEFAULT NULL").run(); } catch (_) { /* колонка уже существует */ }
         return new Response("Таблица обновлена!");
       } catch (e: any) {
         return new Response("Ошибка: " + e.message, { status: 500 });
@@ -73,7 +75,7 @@ export default {
         const limit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
         const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
         const { results } = await env.DB.prepare(
-          "SELECT * FROM news WHERE section = ? AND processed = 1 ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
+          "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
         ).bind(section, limit, offset).all();
         return new Response(JSON.stringify(results), {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
@@ -138,12 +140,13 @@ export default {
 async function rewriteWithAI(title: string, description: string, apiKey: string): Promise<{ success: boolean, title: string, text: string, error?: string }> {
   const prompt = `Ты — редактор новостной редакции «ЭФИР». Подготовь полноценный новостной сюжет на русском языке из 6–7 содержательных предложений.
 СТРОГИЕ ПРАВИЛА:
-1. Используй ИСКЛЮЧИТЕЛЬНО факты из предоставленного заголовка и текста источника. Ничего не додумывай и не добавляй фоновые сведения от себя.
-2. Сохраняй имена, должности, даты, числа, географию, причинно-следственные связи и степень достоверности утверждений.
-3. Если исходный материал на иностранном языке — обязательно переведи его на естественный русский язык, не оставляя иностранные фразы без необходимости.
-4. Не повторяй одну мысль разными словами, не добавляй оценок, прогнозов, предположений и неподтверждённых деталей.
-5. Если исходник слишком короткий для 6–7 предложений, напиши столько содержательных предложений, сколько позволяют факты. Не заполняй объём выдумками.
-6. Переведи заголовок на русский, если он иностранный. Верни результат строго в формате: первая строка — готовый русский заголовок, со второй строки — текст сюжета. Не добавляй метки «Заголовок» или пояснения.
+1. Не используй внешние знания, догадки, типичные для новостей детали или предположения. Если факт прямо не указан в исходнике, его нельзя включать.
+2. Используй ИСКЛЮЧИТЕЛЬНО факты из предоставленного заголовка и текста источника. Ничего не додумывай и не добавляй фоновые сведения от себя.
+3. Сохраняй имена, должности, даты, числа, географию, причинно-следственные связи и степень достоверности утверждений.
+4. Если исходный материал на иностранном языке — обязательно переведи его на естественный русский язык, не оставляя иностранные фразы без необходимости.
+5. Не повторяй одну мысль разными словами, не добавляй оценок, прогнозов, предположений и неподтверждённых деталей.
+6. Если исходник слишком короткий для 6–7 предложений, напиши столько содержательных предложений, сколько позволяют факты. Не заполняй объём выдумками.
+7. Переведи заголовок на русский, если он иностранный. Верни результат строго в формате: первая строка — готовый русский заголовок, со второй строки — текст сюжета. Не добавляй метки «Заголовок» или пояснения.
 Заголовок источника: ${title}
 Материал источника: ${description}`;
 
@@ -177,8 +180,13 @@ async function rewriteWithAI(title: string, description: string, apiKey: string)
 }
 
 function normalizeForComparison(value: string): string[] {
-  const stopWords = new Set(["это","этот","эта","эти","также","после","перед","который","которая","которые","the","and","for","with","that","this","from","have","has","will","was","were","are","into","about"]);
-  return (value || "").toLowerCase().replace(/https?:\/\/\S+/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").split(/\s+/).filter(word => word.length > 2 && !stopWords.has(word));
+  const stopWords = new Set(["это","этот","эта","эти","также","после","перед","который","которая","которые","the","and","for","with","that","this","from","have","has","will","was","were","are","into","about","что","как","для","при","его","ее","они","она","это","или","над","под","был","была","были"]);
+  return (value || "").toLowerCase()
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/ё/g, "е")
+    .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+    .split(/\s+/)
+    .filter(word => word.length > 2 && !stopWords.has(word));
 }
 function diceSimilarity(a: string, b: string): number {
   const left = new Set(normalizeForComparison(a));
@@ -193,9 +201,98 @@ function isSameStory(title: string, sourceText: string, existing: any[]): boolea
   for (const row of existing) {
     const oldTitle = String(row.title || "");
     const oldContent = String(row.content || "");
-    if (diceSimilarity(title, oldTitle) >= 0.72 || diceSimilarity(candidate, oldTitle + " " + oldContent) >= 0.58) return true;
+    const titleScore = diceSimilarity(title, oldTitle);
+    const bodyScore = diceSimilarity(candidate, oldTitle + " " + oldContent);
+    if (titleScore >= 0.78 || (titleScore >= 0.62 && bodyScore >= 0.52)) return true;
   }
   return false;
+}
+
+// Мягкая очистка: дубликаты не удаляются физически, а связываются с основной записью.
+async function deduplicateRecent(env: Env) {
+  const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+  const rowsResult = await env.DB.prepare(
+    "SELECT id, title, content, section, published_at FROM news WHERE processed = 1 AND duplicate_of IS NULL AND published_at >= ? ORDER BY published_at DESC, id DESC LIMIT 500"
+  ).bind(since).all();
+  const rows: any[] = rowsResult.results || [];
+  const hidden: number[] = [];
+  const kept: any[] = [];
+  for (const row of rows) {
+    let duplicateOf: number | null = null;
+    for (const candidate of kept) {
+      if (candidate.section !== row.section) continue;
+      const timeDiff = Math.abs(new Date(candidate.published_at).getTime() - new Date(row.published_at).getTime());
+      if (!Number.isFinite(timeDiff) || timeDiff > 36 * 60 * 60 * 1000) continue;
+      const titleScore = diceSimilarity(row.title, candidate.title);
+      const bodyScore = diceSimilarity(row.content, candidate.content);
+      const titleTokens = new Set(normalizeForComparison(row.title));
+      if (titleTokens.size >= 3 && titleScore >= 0.80) { duplicateOf = candidate.id; break; }
+      if (titleTokens.size >= 3 && titleScore >= 0.64 && bodyScore >= 0.58) { duplicateOf = candidate.id; break; }
+    }
+    if (duplicateOf !== null) {
+      await env.DB.prepare("UPDATE news SET duplicate_of = ? WHERE id = ? AND duplicate_of IS NULL").bind(duplicateOf, row.id).run();
+      hidden.push(row.id);
+    } else {
+      kept.push(row);
+    }
+  }
+  return { scanned: rows.length, linked_duplicates: hidden.length };
+}
+
+async function translateLegacyTitles(env: Env) {
+  if (!env.DEEPSEEK_API_KEY) return { translated: 0, errors: 0 };
+  const result = await env.DB.prepare(
+    "SELECT id, title, content FROM news WHERE processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC LIMIT 100"
+  ).all();
+  let translated = 0;
+  let errors = 0;
+  for (const row of (result.results || []) as any[]) {
+    const title = String(row.title || "");
+    const latin = (title.match(/[A-Za-z]/g) || []).length;
+    const cyrillic = (title.match(/[А-Яа-яЁё]/g) || []).length;
+    if (latin < 3 || latin <= cyrillic) continue;
+    try {
+      const response = await fetch("https://api.deepseek.com/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.DEEPSEEK_API_KEY },
+        body: JSON.stringify({
+          model: "deepseek-flash",
+          thinking: { type: "disabled" },
+          messages: [{ role: "user", content:
+            "Переведи заголовок новости на естественный русский язык. Верни только перевод заголовка, без кавычек и пояснений. Не добавляй фактов.\nЗаголовок: " +
+            title + "\nКонтекст новости: " + String(row.content || "").slice(0, 1800)
+          }],
+          temperature: 0.1,
+          max_tokens: 120
+        })
+      });
+      if (!response.ok) { errors++; continue; }
+      const data: any = await response.json();
+      const translatedTitle = String(data.choices?.[0]?.message?.content || "").trim().replace(/^["'«]|["'»]$/g, "");
+      if (translatedTitle && /[А-Яа-яЁё]/.test(translatedTitle)) {
+        await env.DB.prepare("UPDATE news SET title = ? WHERE id = ?").bind(translatedTitle, row.id).run();
+        translated++;
+      }
+    } catch (_) { errors++; }
+  }
+  return { translated, errors };
+}
+
+async function retryPending(env: Env) {
+  if (!env.DEEPSEEK_API_KEY) return { retried: 0, errors: 0 };
+  const result = await env.DB.prepare(
+    "SELECT id, title, content FROM news WHERE processed = 0 AND duplicate_of IS NULL ORDER BY id ASC LIMIT 3"
+  ).all();
+  let retried = 0;
+  let errors = 0;
+  for (const row of (result.results || []) as any[]) {
+    const ai = await rewriteWithAI(String(row.title || ""), String(row.content || ""), env.DEEPSEEK_API_KEY);
+    if (ai.success) {
+      await env.DB.prepare("UPDATE news SET title = ?, content = ?, processed = 1 WHERE id = ?").bind(ai.title, ai.text, row.id).run();
+      retried++;
+    } else errors++;
+  }
+  return { retried, errors };
 }
 
 async function collectAndProcess(env: Env) {
@@ -287,5 +384,9 @@ async function collectAndProcess(env: Env) {
   await processRSS(RSS_BANTIKI, 'bantiki');
   await processRSS(RSS_POLITICS, 'politics');
 
+  const pending = await retryPending(env);
+  const titles = await translateLegacyTitles(env);
+  const dedup = await deduplicateRecent(env);
+  messages.push({ maintenance: { pending, titles, dedup } });
   return messages;
 }
