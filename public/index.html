@@ -4,63 +4,225 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ЭФИР — Новости</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
     <style>
-        :root { --bg: #0a1628; --surface: #16273d; --text: #f0f4f8; --text-muted: #8ba3c0; --accent: #e63946; --font-sans: 'Inter', sans-serif; --font-serif: 'Playfair Display', serif; }
-        body { background: var(--bg); color: var(--text); font-family: var(--font-sans); margin: 0; padding: 0; }
-        header { background: #111f33; padding: 20px; border-bottom: 1px solid #1e3350; display: flex; align-items: center; justify-content: space-between;}
-        .logo { font-size: 24px; font-weight: 700; } .logo span { color: var(--accent); }
-        .nav { display: flex; gap: 15px; overflow-x: auto; padding: 15px 20px; background: #0d1b2a; border-bottom: 1px solid #1e3350; }
-        .nav a { color: var(--text-muted); text-decoration: none; font-size: 14px; white-space: nowrap; cursor: pointer; padding-bottom: 5px; }
-        .nav a.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
-        main { max-width: 900px; margin: 40px auto; padding: 0 20px; }
-        
-        /* Обновленные карточки */
-        .card { 
-            background: var(--surface); 
-            border-radius: 8px; 
-            padding: 24px 30px; 
-            margin-bottom: 16px; 
-            border: 1px solid #1e3350; 
-            transition: border-color 0.2s;
+        :root {
+            /* Светлая, премиальная палитра */
+            --bg: #fcfcfc;
+            --surface: #ffffff;
+            --text-main: #111111;
+            --text-muted: #666666;
+            --text-light: #999999;
+            --border: #eaeaea;
+            --accent: #e63946;
+            
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-serif: 'Playfair Display', Georgia, serif;
         }
-        .card:hover { border-color: #2a4566; }
-        
-        .meta { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; display: flex; gap: 10px; align-items: center; }
-        .badge { background: rgba(230, 57, 70, 0.15); color: var(--accent); padding: 3px 8px; border-radius: 4px; font-size: 10px; text-transform: uppercase; font-weight: 600; }
-        
-        /* Заголовок теперь ссылка */
-        .title-link { 
-            display: block;
-            font-family: var(--font-serif); 
-            font-size: 22px; 
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- Шапка --- */
+        header {
+            background: rgba(252, 252, 252, 0.9);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .header-inner {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 0 24px;
+            height: 72px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo {
+            font-family: var(--font-serif);
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--text-main);
+            text-decoration: none;
+            letter-spacing: -0.02em;
+        }
+        .logo span { color: var(--accent); }
+
+        .live-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
             font-weight: 600;
-            line-height: 1.4; 
-            color: var(--text); 
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            background: rgba(230, 57, 70, 0.08);
+            padding: 6px 12px;
+            border-radius: 20px;
+        }
+        .live-dot {
+            width: 6px; height: 6px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* --- Навигация --- */
+        .nav {
+            border-bottom: 1px solid var(--border);
+            background: var(--surface);
+        }
+        .nav-inner {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            gap: 32px;
+            overflow-x: auto;
+        }
+        .nav a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            padding: 16px 0;
+            white-space: nowrap;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .nav a:hover { color: var(--text-main); }
+        .nav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+        /* --- Контент --- */
+        main {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 48px 24px 80px;
+            flex: 1;
+            width: 100%;
+        }
+
+        /* --- Карточки --- */
+        .feed { display: flex; flex-direction: column; }
+        
+        .card {
+            padding: 32px 0;
+            border-bottom: 1px solid var(--border);
+            transition: all 0.2s;
+            position: relative;
+        }
+        .card:first-child { padding-top: 0; }
+        .card:last-child { border-bottom: none; }
+
+        .meta {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        
+        .badge { color: var(--accent); }
+        .sep { color: var(--border); }
+
+        /* Заголовок-ссылка */
+        .title-link {
+            display: block;
+            font-family: var(--font-serif);
+            font-size: 26px;
+            font-weight: 600;
+            line-height: 1.3;
+            color: var(--text-main);
             text-decoration: none;
             transition: color 0.2s;
+            padding-right: 24px;
         }
-        .title-link:hover { color: var(--accent); }
         
-        .loader { text-align: center; padding: 40px; color: var(--text-muted); }
+        /* Стрелочка при наведении */
+        .title-link::after {
+            content: "→";
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%) translateX(-10px);
+            opacity: 0;
+            color: var(--accent);
+            font-family: var(--font-sans);
+            font-weight: 400;
+            transition: all 0.2s;
+        }
+        
+        .card:hover .title-link { color: var(--accent); }
+        .card:hover .title-link::after {
+            opacity: 1;
+            transform: translateY(-50%) translateX(0);
+        }
+
+        .loader { text-align: center; padding: 60px; color: var(--text-muted); font-size: 15px; }
+
+        @media (max-width: 640px) {
+            .header-inner { height: 60px; padding: 0 16px; }
+            .logo { font-size: 22px; }
+            .nav-inner { padding: 0 16px; gap: 20px; }
+            main { padding: 32px 16px 60px; }
+            .card { padding: 24px 0; }
+            .title-link { font-size: 20px; }
+            .title-link::after { display: none; } /* Убираем стрелку на мобильных */
+        }
     </style>
 </head>
 <body>
     <header>
-        <div class="logo">EM<span>G</span> · ЭФИР</div>
-        <div style="color: var(--accent); font-size: 12px; border: 1px solid var(--accent); padding: 4px 10px; border-radius: 20px;">В ЭФИРЕ</div>
+        <div class="header-inner">
+            <a href="/" class="logo">EM<span>G</span> · ЭФИР</a>
+            <div class="live-badge">
+                <span class="live-dot"></span>
+                <span>В эфире</span>
+            </div>
+        </div>
+        <nav class="nav">
+            <div class="nav-inner">
+                <a href="#" data-section="bantiki" class="active">Бантики</a>
+                <a href="#" data-section="politics">Политика</a>
+                <a href="#" data-section="afisha">Афиша</a>
+                <a href="#" data-section="social">Социальное</a>
+                <a href="#" data-section="international">Международное</a>
+                <a href="#" data-section="weather">Погода</a>
+            </div>
+        </nav>
     </header>
-    <nav class="nav">
-        <a href="#" data-section="bantiki" class="active">Бантики</a>
-        <a href="#" data-section="politics">Политика</a>
-        <a href="#" data-section="afisha">Афиша</a>
-        <a href="#" data-section="social">Социальное</a>
-        <a href="#" data-section="international">Международное</a>
-        <a href="#" data-section="weather">Погода</a>
-    </nav>
 
     <main>
-        <div id="feed-container" class="feed"><div class="loader">Загрузка новостей...</div></div>
+        <div id="feed-container" class="feed">
+            <div class="loader">Загрузка новостей...</div>
+        </div>
     </main>
 
     <script>
@@ -85,7 +247,6 @@
                     
                     const title = item.title || 'Без заголовка';
                     const sourceName = item.source_name || 'Источник';
-                    const category = item.category || 'Новость';
                     const sourceUrl = item.source_url || '#';
                     
                     let dateStr = '';
@@ -98,9 +259,8 @@
                     html += `
                     <article class="card">
                         <div class="meta">
-                            <span class="badge">${category}</span>
-                            <span>${sourceName}</span>
-                            <span>·</span>
+                            <span class="badge">${sourceName}</span>
+                            <span class="sep">|</span>
                             <span>${dateStr}</span>
                         </div>
                         <a href="${sourceUrl}" target="_blank" rel="noopener noreferrer" class="title-link">
@@ -112,7 +272,7 @@
                 container.innerHTML = html;
             } catch (e) {
                 console.error(e);
-                container.innerHTML = '<div class="loader">Ошибка загрузки новостей. Попробуйте позже.</div>';
+                container.innerHTML = '<div class="loader">Ошибка загрузки новостей.</div>';
             }
         }
 
