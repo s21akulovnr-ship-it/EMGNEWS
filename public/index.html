@@ -229,6 +229,11 @@
     <script>
         let currentSection = 'bantiki';
         let requestNumber = 0;
+        let nextOffset = 0;
+        let isLoading = false;
+        let hasMore = true;
+        const PAGE_SIZE = 20;
+        let observer = null;
 
         function makeElement(tag, className, text) {
             const element = document.createElement(tag);
@@ -241,30 +246,46 @@
             container.replaceChildren(makeElement('div', 'loader', message));
         }
 
-        async function loadNews(section) {
-            const container = document.getElementById('feed-container');
-            const thisRequest = ++requestNumber;
-            showMessage(container, 'Загрузка новостей...');
+        function setupLoadMore() {
+            if (observer) observer.disconnect();
+            const sentinel = document.getElementById('load-more-sentinel');
+            if (!sentinel || !hasMore) return;
+            observer = new IntersectionObserver(entries => {
+                if (entries.some(entry => entry.isIntersecting)) loadNews(currentSection, true);
+            }, { rootMargin: '500px 0px' });
+            observer.observe(sentinel);
+        }
 
+        async function loadNews(section, append = false) {
+            const container = document.getElementById('feed-container');
+            if (isLoading || (append && !hasMore)) return;
+            if (!append) {
+                requestNumber++;
+                nextOffset = 0;
+                hasMore = true;
+                container.replaceChildren(makeElement('div', 'loader', 'Загрузка новостей...'));
+            }
+            const thisRequest = requestNumber;
+            isLoading = true;
             try {
-                const response = await fetch('/api/news?section=' + encodeURIComponent(section), {
-                    headers: { 'Accept': 'application/json' },
-                    cache: 'no-store'
+                const response = await fetch('/api/news?section=' + encodeURIComponent(section) +
+                    '&limit=' + PAGE_SIZE + '&offset=' + nextOffset, {
+                    headers: { 'Accept': 'application/json' }, cache: 'no-store'
                 });
                 if (!response.ok) throw new Error('HTTP ' + response.status);
-
                 const news = await response.json();
                 if (thisRequest !== requestNumber) return;
                 if (!Array.isArray(news)) throw new Error(news && news.error ? news.error : 'Некорректный ответ сервера');
 
-                const visibleNews = news.filter(item => Number(item.processed) === 1);
-                if (visibleNews.length === 0) {
+                if (!append) container.replaceChildren();
+                if (news.length === 0 && nextOffset === 0) {
                     showMessage(container, 'Пока нет обработанных новостей в этом разделе.');
+                    hasMore = false;
                     return;
                 }
 
                 const fragment = document.createDocumentFragment();
-                for (const item of visibleNews) {
+                for (const item of news) {
                     const article = makeElement('article', 'card');
                     const meta = makeElement('div', 'meta');
                     meta.append(
@@ -272,26 +293,41 @@
                         makeElement('span', 'sep', '|'),
                         makeElement('span', '', formatDate(item.published_at))
                     );
-
                     const title = makeElement('a', 'title-link', item.title || 'Без заголовка');
                     const safeUrl = safeArticleUrl(item.source_url);
                     title.href = safeUrl || '#';
                     if (safeUrl) {
                         title.target = '_blank';
                         title.rel = 'noopener noreferrer';
-                    } else {
-                        title.removeAttribute('href');
-                    }
-
+                    } else title.removeAttribute('href');
                     article.append(meta, title);
                     if (item.content) article.append(makeElement('p', 'summary', item.content));
                     fragment.append(article);
                 }
-                container.replaceChildren(fragment);
+                container.append(fragment);
+                nextOffset += news.length;
+                hasMore = news.length === PAGE_SIZE;
+
+                const oldSentinel = document.getElementById('load-more-sentinel');
+                if (oldSentinel) oldSentinel.remove();
+                if (hasMore) {
+                    const sentinel = makeElement('div', 'loader');
+                    sentinel.id = 'load-more-sentinel';
+                    sentinel.textContent = 'Прокрутите вниз, чтобы загрузить более ранние новости…';
+                    container.append(sentinel);
+                    setupLoadMore();
+                }
             } catch (error) {
                 if (thisRequest !== requestNumber) return;
                 console.error('News loading error:', error);
-                showMessage(container, 'Не удалось загрузить новости. Попробуйте обновить страницу.');
+                if (!append) showMessage(container, 'Не удалось загрузить новости. Попробуйте обновить страницу.');
+                else {
+                    hasMore = false;
+                    const sentinel = document.getElementById('load-more-sentinel');
+                    if (sentinel) sentinel.textContent = 'Не удалось загрузить следующие новости. Обновите страницу.';
+                }
+            } finally {
+                if (thisRequest === requestNumber) isLoading = false;
             }
         }
 
@@ -300,8 +336,7 @@
             const date = new Date(value);
             if (Number.isNaN(date.getTime())) return '';
             return date.toLocaleString('ru-RU', {
-                day: '2-digit', month: '2-digit',
-                hour: '2-digit', minute: '2-digit'
+                day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
             });
         }
 
@@ -309,9 +344,7 @@
             try {
                 const url = new URL(value);
                 return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
-            } catch (_) {
-                return '';
-            }
+            } catch (_) { return ''; }
         }
 
         document.querySelectorAll('.nav a').forEach(link => {
@@ -320,6 +353,8 @@
                 document.querySelectorAll('.nav a').forEach(item => item.classList.remove('active'));
                 link.classList.add('active');
                 currentSection = link.getAttribute('data-section') || 'bantiki';
+                if (observer) observer.disconnect();
+                isLoading = false;
                 loadNews(currentSection);
             });
         });
