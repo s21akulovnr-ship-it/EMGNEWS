@@ -76,7 +76,8 @@ function isBantikiSource(sourceName: string): boolean {
 }
 
 function resolveNewsSection(aiSection: string, title: string, sourceText: string, sourceName = ""): "politics" | "bantiki" | "all" | "afisha" | "review" {
-  if (aiSection === "afisha" || sourceName === "Афиша Daily") return aiSection === "afisha" ? "afisha" : "review";
+  if (sourceName === "Афиша Daily") return aiSection === "afisha" ? "afisha" : "review";
+  if (aiSection === "afisha") return "review";
   const politicalSignal = hasPoliticalSignal(title + " " + sourceText);
 
   // Жёсткая изоляция источников: политические RSS не идут в «Бантики»,
