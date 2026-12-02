@@ -70,9 +70,11 @@ export default {
     if (url.pathname === '/api/news') {
       try {
         const section = url.searchParams.get('section') || 'bantiki';
+        const limit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
+        const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
         const { results } = await env.DB.prepare(
-          "SELECT * FROM news WHERE section = ? ORDER BY published_at DESC LIMIT 20"
-        ).bind(section).all();
+          "SELECT * FROM news WHERE section = ? AND processed = 1 ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
+        ).bind(section, limit, offset).all();
         return new Response(JSON.stringify(results), {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
         });
@@ -134,9 +136,16 @@ export default {
 };
 
 async function rewriteWithAI(title: string, description: string, apiKey: string): Promise<{ success: boolean, text: string, error?: string }> {
-  const prompt = `Ты — редактор радио «ЭФИР». Напиши короткую новость (6-7 строк) на основе этого заголовка и текста. Пиши живым, но сухим языком, без воды. Текст должен отличаться от исходника. Верни только готовый текст.
-Заголовок: ${title}
-Текст: ${description}`;
+  const prompt = `Ты — редактор новостной редакции «ЭФИР». Подготовь полноценный новостной сюжет на русском языке из 6–7 содержательных предложений.
+СТРОГИЕ ПРАВИЛА:
+1. Используй ИСКЛЮЧИТЕЛЬНО факты из предоставленного заголовка и текста источника. Ничего не додумывай и не добавляй фоновые сведения от себя.
+2. Сохраняй имена, должности, даты, числа, географию, причинно-следственные связи и степень достоверности утверждений.
+3. Если исходный материал на иностранном языке — обязательно переведи его на естественный русский язык, не оставляя иностранные фразы без необходимости.
+4. Не повторяй одну мысль разными словами, не добавляй оценок, прогнозов, предположений и неподтверждённых деталей.
+5. Если исходник слишком короткий для 6–7 предложений, напиши столько содержательных предложений, сколько позволяют факты. Не заполняй объём выдумками.
+6. Не пиши заголовок повторно. Верни только текст сюжета.
+Заголовок источника: ${title}
+Материал источника: ${description}`;
 
   try {
     const response = await fetch('https://api.deepseek.com/chat/completions', {
@@ -146,8 +155,8 @@ async function rewriteWithAI(title: string, description: string, apiKey: string)
         model: 'deepseek-flash',
             thinking: { type: 'disabled' },
         messages: [{ role: 'user', content: prompt }],
-        temperature: 0.7,
-        max_tokens: 300
+        temperature: 0.2,
+        max_tokens: 650
       })
     });
 
@@ -161,6 +170,28 @@ async function rewriteWithAI(title: string, description: string, apiKey: string)
   } catch (e: any) {
     return { success: false, text: "", error: e.message };
   }
+}
+
+function normalizeForComparison(value: string): string[] {
+  const stopWords = new Set(["это","этот","эта","эти","также","после","перед","который","которая","которые","the","and","for","with","that","this","from","have","has","will","was","were","are","into","about"]);
+  return (value || "").toLowerCase().replace(/https?:\/\/\S+/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").split(/\s+/).filter(word => word.length > 2 && !stopWords.has(word));
+}
+function diceSimilarity(a: string, b: string): number {
+  const left = new Set(normalizeForComparison(a));
+  const right = new Set(normalizeForComparison(b));
+  if (!left.size || !right.size) return 0;
+  let common = 0;
+  for (const token of left) if (right.has(token)) common++;
+  return (2 * common) / (left.size + right.size);
+}
+function isSameStory(title: string, sourceText: string, existing: any[]): boolean {
+  const candidate = title + " " + sourceText;
+  for (const row of existing) {
+    const oldTitle = String(row.title || "");
+    const oldContent = String(row.content || "");
+    if (diceSimilarity(title, oldTitle) >= 0.72 || diceSimilarity(candidate, oldTitle + " " + oldContent) >= 0.58) return true;
+  }
+  return false;
 }
 
 async function collectAndProcess(env: Env) {
@@ -198,13 +229,14 @@ async function collectAndProcess(env: Env) {
           const item = items[i];
           const titleMatch = item.match(/<title>(.*?)<\/title>/);
           const linkMatch = item.match(/<link>(.*?)<\/link>/);
-          const descMatch = item.match(/<description>(.*?)<\/description>/);
+          const descMatch = item.match(/<description>([\s\S]*?)<\/description>/);
+          const encodedMatch = item.match(/<(?:content:encoded|encoded)>([\s\S]*?)<\/(?:content:encoded|encoded)>/i);
           const dateMatch = item.match(/<pubDate>(.*?)<\/pubDate>/);
 
           if (titleMatch && linkMatch) {
             const title = clean(titleMatch[1]);
             const link = clean(linkMatch[1]);
-            const description = descMatch ? clean(descMatch[1]) : "";
+            const description = encodedMatch ? clean(encodedMatch[1]) : (descMatch ? clean(descMatch[1]) : "");
             const pubDateStr = dateMatch ? clean(dateMatch[1]) : new Date().toISOString();
             const pubDate = new Date(pubDateStr);
 
@@ -215,12 +247,13 @@ async function collectAndProcess(env: Env) {
               if (!isPolitics(title)) { filtered++; continue; }
             }
 
-            const titlePrefix = title.substring(0, 30).toLowerCase();
-            const existing = await env.DB.prepare(
-              "SELECT id FROM news WHERE source_url = ? OR LOWER(SUBSTR(title, 1, 30)) = ?"
-            ).bind(link, titlePrefix).first();
+            const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(link).first();
+            const recentExisting = await env.DB.prepare(
+              "SELECT title, content FROM news WHERE section = ? AND published_at >= ? AND processed = 1 ORDER BY published_at DESC LIMIT 250"
+            ).bind(section, new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()).all();
+            const duplicate = !!exactExisting || isSameStory(title, description || title, recentExisting.results || []);
 
-            if (!existing) {
+            if (!duplicate) {
               const insertResult = await env.DB.prepare(
                 "INSERT INTO news (title, content, source_url, source_name, category, section, published_at, processed) VALUES (?, ?, ?, ?, ?, ?, ?, 0)"
               ).bind(title, description || title, link, feed.source, feed.cat, section, pubDate.toISOString()).run();
