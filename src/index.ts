@@ -21,6 +21,32 @@ const RSS_POLITICS = [
   { url: "https://www.interfax.ru/rss.asp", source: "Интерфакс", cat: "Политика" }
 ];
 
+// --- РАСШИРЕННЫЙ ФИЛЬТР ПОЛИТИКИ ---
+// Обязательные слова (госведомства, власть, законы)
+const POLITICS_MUST_HAVE = [
+  // Власть и ведомства
+  "росси", "рф", "путин", "кремл", "госдум", "совфед", "мид", "лавров", "песков", 
+  "минобороны", "правительств", "кабмин", "мишустин", "премьер", "министр", "ведомств",
+  "цб", "центробанк", "набиуллин", "федеральн", "госсовет", "администраци", "чиновник",
+  "депутат", "сенатор", "парламент", "законопроект", "указ", "постановление",
+  
+  // Международка с Россией
+  "украин", "санкци", "нато", "байден", "трамп", "сша", "переговор", "саммит", 
+  "дипломат", "конфликт", "договор", "соглашени", "внешнеполитическ",
+  
+  // Экономика и госкорпорации
+  "госкорпораци", "ростех", "роснефт", "газпром", "роскосмос", "бюджет", "налоги", 
+  "тариф", "госдолг", "инфляци", "ключевая ставка"
+];
+
+// Стоп-слова (если они есть - новость отсеивается)
+const POLITICS_BLACKLIST = [
+  "дед мороз", "снегурочк", "биолог", "олимпиадник", "врач", "мошенник", 
+  "криминал", "дтп", "авари", "пожар", "умер", "смерт", "похорон", "здоров", 
+  "болезн", "лечен", "спорт", "футбол", "хокке", "олимпиад", "кино", "сериал", 
+  "концерт", "певц", "актер", "звезд", "шоу", "развлечен", "гороскоп", "погод"
+];
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -93,7 +119,6 @@ async function collectNews(env: Env) {
   const twoDaysAgo = new Date();
   twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
 
-  // Хелпер для очистки CDATA и HTML-сущностей
   const clean = (str: string) => {
     if (!str) return "";
     return str
@@ -102,7 +127,24 @@ async function collectNews(env: Env) {
       .replace(/&amp;/g, '&')
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
+      .replace(/<[^>]*>?/gm, '')
       .trim();
+  };
+
+  const isPolitics = (text: string) => {
+    const lowerText = text.toLowerCase();
+    
+    // 1. Проверяем стоп-слова
+    for (const word of POLITICS_BLACKLIST) {
+      if (lowerText.includes(word)) return false;
+    }
+    
+    // 2. Проверяем обязательные слова
+    for (const word of POLITICS_MUST_HAVE) {
+      if (lowerText.includes(word)) return true;
+    }
+    
+    return false;
   };
 
   async function processRSS(feeds: any[], section: string) {
@@ -115,6 +157,7 @@ async function collectNews(env: Env) {
         const items = text.match(/<item>[\s\S]*?<\/item>/g) || [];
         
         let added = 0;
+        let filtered = 0;
         for (const item of items) {
           const titleMatch = item.match(/<title>(.*?)<\/title>/);
           const linkMatch = item.match(/<link>(.*?)<\/link>/);
@@ -129,9 +172,15 @@ async function collectNews(env: Env) {
             const pubDate = new Date(pubDateStr);
 
             if (pubDate < twoDaysAgo) continue;
-
-            // Пропускаем, если нет ссылки или текста (защита от пустых карточек)
             if (!link || (!description && !title)) continue;
+
+            if (section === 'politics') {
+              const fullText = `${title} ${description}`;
+              if (!isPolitics(fullText)) {
+                filtered++;
+                continue;
+              }
+            }
 
             const existing = await env.DB.prepare(
               "SELECT id FROM news WHERE source_url = ? OR title = ?"
@@ -145,7 +194,7 @@ async function collectNews(env: Env) {
             }
           }
         }
-        messages.push({ feed: feed.source, section, added, total: items.length });
+        messages.push({ feed: feed.source, section, added, filtered, total: items.length });
       } catch (error: any) {
         messages.push({ feed: feed.source, section, error: error.message });
       }
