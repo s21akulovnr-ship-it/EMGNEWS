@@ -134,44 +134,6 @@ async function collectNews(env: Env) {
     return false;
   };
 
-  async function fetchArticleText(url: string): Promise<string> {
-    try {
-      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
-      if (!res.ok) return "";
-      const html = await res.text();
-
-      let text = html
-        .replace(/<script[\s\S]*?<\/script>/gi, '')
-        .replace(/<style[\s\S]*?<\/style>/gi, '')
-        .replace(/<nav[\s\S]*?<\/nav>/gi, '')
-        .replace(/<header[\s\S]*?<\/header>/gi, '')
-        .replace(/<footer[\s\S]*?<\/footer>/gi, '')
-        .replace(/<aside[\s\S]*?<\/aside>/gi, '');
-
-      let mainContent = "";
-      const articleMatch = text.match(/<article[\s\S]*?<\/article>/i);
-      if (articleMatch) mainContent = articleMatch[0];
-      else {
-        const mainMatch = text.match(/<main[\s\S]*?<\/main>/i);
-        if (mainMatch) mainContent = mainMatch[0];
-        else mainContent = text;
-      }
-
-      const paragraphs = mainContent.match(/<p[^>]*>([\s\S]*?)<\/p>/gi) || [];
-      let fullText = "";
-      for (const p of paragraphs) {
-        const cleaned = clean(p);
-        if (cleaned.length > 30) {
-          fullText += cleaned + "\n";
-        }
-        if (fullText.length > 800) break;
-      }
-      return fullText.trim();
-    } catch (e) {
-      return "";
-    }
-  }
-
   async function processRSS(feeds: any[], section: string) {
     for (const feed of feeds) {
       try {
@@ -183,22 +145,19 @@ async function collectNews(env: Env) {
         
         let added = 0;
         let filtered = 0;
-        let fetched = 0; // Считаем запросы на скачивание текста
         
         // Ограничиваем количество обрабатываемых новостей с одного источника
-        const MAX_ITEMS_PER_FEED = 10;
+        const MAX_ITEMS_PER_FEED = 15;
 
         for (let i = 0; i < items.length && i < MAX_ITEMS_PER_FEED; i++) {
           const item = items[i];
           const titleMatch = item.match(/<title>(.*?)<\/title>/);
           const linkMatch = item.match(/<link>(.*?)<\/link>/);
-          const descMatch = item.match(/<description>(.*?)<\/description>/);
           const dateMatch = item.match(/<pubDate>(.*?)<\/pubDate>/);
 
           if (titleMatch && linkMatch) {
             const title = clean(titleMatch[1]);
             const link = clean(linkMatch[1]);
-            let description = descMatch ? clean(descMatch[1]) : "";
             const pubDateStr = dateMatch ? clean(dateMatch[1]) : new Date().toISOString();
             const pubDate = new Date(pubDateStr);
 
@@ -206,35 +165,28 @@ async function collectNews(env: Env) {
             if (!link || !title) continue;
 
             if (section === 'politics') {
-              const fullText = `${title} ${description}`;
-              if (!isPolitics(fullText)) {
+              if (!isPolitics(title)) {
                 filtered++;
                 continue;
               }
             }
 
-            if (description.length < 50) {
-              description = await fetchArticleText(link);
-              fetched++;
-              if (description.length < 50) {
-                filtered++;
-                continue;
-              }
-            }
-
+            // ПРОВЕРКА НА ДУБЛИ (по первым 30 символам заголовка)
+            const titlePrefix = title.substring(0, 30).toLowerCase();
             const existing = await env.DB.prepare(
-              "SELECT id FROM news WHERE source_url = ? OR title = ?"
-            ).bind(link, title).first();
+              "SELECT id FROM news WHERE source_url = ? OR LOWER(SUBSTR(title, 1, 30)) = ?"
+            ).bind(link, titlePrefix).first();
 
             if (!existing) {
+              // Сохраняем ТОЛЬКО заголовок. Контент оставляем пустым.
               await env.DB.prepare(
                 "INSERT INTO news (title, content, source_url, source_name, category, section, published_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
-              ).bind(title, description, link, feed.source, feed.cat, section, pubDate.toISOString()).run();
+              ).bind(title, "", link, feed.source, feed.cat, section, pubDate.toISOString()).run();
               added++;
             }
           }
         }
-        messages.push({ feed: feed.source, section, added, filtered, fetched, total: items.length });
+        messages.push({ feed: feed.source, section, added, filtered, total: items.length });
       } catch (error: any) {
         messages.push({ feed: feed.source, section, error: error.message });
       }
