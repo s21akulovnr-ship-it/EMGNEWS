@@ -334,11 +334,14 @@ async function processAfishaPages(env: Env) {
       const base = new URL(page.url); const seen = new Set<string>();
       for (const item of found) {
         if (checked >= 4) break;
-        let articleUrl = ""; try { const u = new URL(item.url, base); if (u.hostname !== base.hostname || u.href === base.href) continue; articleUrl = u.href.split("#")[0]; } catch (_) { continue; }
+        let articleUrl = ""; try { const u = new URL(item.url, base); if (u.hostname !== base.hostname || u.href === base.href) continue; if (page.source === "КП Афиша" && !u.pathname.startsWith("/afisha/msk/")) continue; articleUrl = u.href.split("#")[0]; } catch (_) { continue; }
         if (seen.has(articleUrl)) continue; seen.add(articleUrl);
         const articleTitle = String(item.title || "").replace(/\s+/g, " ").trim(); if (articleTitle.length < 18) continue;
         const exists = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(articleUrl).first(); if (exists) { skipped++; continue; }
         const sourceText = await fetchFullArticleText(articleUrl); if (!isSubstantiveSourceText(articleTitle, sourceText)) { skipped++; continue; }
+        const geoText = (articleTitle + " " + sourceText).toLowerCase().replace(/ё/g, "е");
+        const moscowRegionSignals = ["москв", "подмосков", "московской области", "московская область", "химк", "мытищ", "красногорск", "одинцов", "балаших", "люберц", "королев", "королёв", "реутов", "домодедов", "пушкин", "серпухов", "коломн", "клин", "истра", "долгопрудн", "железнодорожн", "видное", "чехов", "раменск", "ногинск", "зеленоград"];
+        if (!moscowRegionSignals.some(signal => geoText.includes(signal))) { skipped++; continue; }
         checked++;
         const ai = await rewriteWithAI(articleTitle, sourceText, env.DEEPSEEK_API_KEY, "afisha");
         if (!ai.success || !ai.publish || ai.section !== "afisha") { skipped++; continue; }
