@@ -91,7 +91,8 @@ export default {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
           body: JSON.stringify({
-            model: 'deepseek-chat',
+            model: 'deepseek-flash',
+            thinking: { type: 'disabled' },
             messages: [{ role: 'user', content: 'Напиши слово "Привет"' }],
             max_tokens: 10
           })
@@ -142,7 +143,8 @@ async function rewriteWithAI(title: string, description: string, apiKey: string)
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model: 'deepseek-chat',
+        model: 'deepseek-flash',
+            thinking: { type: 'disabled' },
         messages: [{ role: 'user', content: prompt }],
         temperature: 0.7,
         max_tokens: 300
