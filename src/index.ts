@@ -134,14 +134,12 @@ async function collectNews(env: Env) {
     return false;
   };
 
-  // Новая функция: скачивает страницу и вытаскивает текст
   async function fetchArticleText(url: string): Promise<string> {
     try {
       const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
       if (!res.ok) return "";
       const html = await res.text();
 
-      // Убираем скрипты, стили, меню, футеры
       let text = html
         .replace(/<script[\s\S]*?<\/script>/gi, '')
         .replace(/<style[\s\S]*?<\/style>/gi, '')
@@ -150,22 +148,15 @@ async function collectNews(env: Env) {
         .replace(/<footer[\s\S]*?<\/footer>/gi, '')
         .replace(/<aside[\s\S]*?<\/aside>/gi, '');
 
-      // Пытаемся найти основной блок (article, main, или div с большим текстом)
       let mainContent = "";
       const articleMatch = text.match(/<article[\s\S]*?<\/article>/i);
-      if (articleMatch) {
-        mainContent = articleMatch[0];
-      } else {
+      if (articleMatch) mainContent = articleMatch[0];
+      else {
         const mainMatch = text.match(/<main[\s\S]*?<\/main>/i);
-        if (mainMatch) {
-          mainContent = mainMatch[0];
-        } else {
-          // Если нет article/main, берем все параграфы
-          mainContent = text;
-        }
+        if (mainMatch) mainContent = mainMatch[0];
+        else mainContent = text;
       }
 
-      // Вытаскиваем текст из параграфов
       const paragraphs = mainContent.match(/<p[^>]*>([\s\S]*?)<\/p>/gi) || [];
       let fullText = "";
       for (const p of paragraphs) {
@@ -173,9 +164,8 @@ async function collectNews(env: Env) {
         if (cleaned.length > 30) {
           fullText += cleaned + "\n";
         }
-        if (fullText.length > 800) break; // Ограничиваем 800 символами
+        if (fullText.length > 800) break;
       }
-
       return fullText.trim();
     } catch (e) {
       return "";
@@ -193,7 +183,13 @@ async function collectNews(env: Env) {
         
         let added = 0;
         let filtered = 0;
-        for (const item of items) {
+        let fetched = 0; // Считаем запросы на скачивание текста
+        
+        // Ограничиваем количество обрабатываемых новостей с одного источника
+        const MAX_ITEMS_PER_FEED = 10;
+
+        for (let i = 0; i < items.length && i < MAX_ITEMS_PER_FEED; i++) {
+          const item = items[i];
           const titleMatch = item.match(/<title>(.*?)<\/title>/);
           const linkMatch = item.match(/<link>(.*?)<\/link>/);
           const descMatch = item.match(/<description>(.*?)<\/description>/);
@@ -217,10 +213,9 @@ async function collectNews(env: Env) {
               }
             }
 
-            // Если описание короткое — идем на сайт за текстом
             if (description.length < 50) {
               description = await fetchArticleText(link);
-              // Если и там пусто — пропускаем
+              fetched++;
               if (description.length < 50) {
                 filtered++;
                 continue;
@@ -239,7 +234,7 @@ async function collectNews(env: Env) {
             }
           }
         }
-        messages.push({ feed: feed.source, section, added, filtered, total: items.length });
+        messages.push({ feed: feed.source, section, added, filtered, fetched, total: items.length });
       } catch (error: any) {
         messages.push({ feed: feed.source, section, error: error.message });
       }
