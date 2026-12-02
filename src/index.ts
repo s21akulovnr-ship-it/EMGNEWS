@@ -260,6 +260,7 @@ async function translateLegacyTitles(env: Env) {
   let translated = 0;
   let errors = 0;
   for (const row of (result.results || []) as any[]) {
+    if (translated + errors >= 3) break;
     const title = String(row.title || "");
     const latin = (title.match(/[A-Za-z]/g) || []).length;
     const cyrillic = (title.match(/[А-Яа-яЁё]/g) || []).length;
