@@ -250,6 +250,57 @@ ${sourceText}`;
     return { success: false, title, text: "", category: "", section: "", publish: false, error: e.message };
   }
 }
+// Получаем текст самой статьи со страницы источника, если RSS содержит только короткий анонс.
+async function fetchFullArticleText(articleUrl: string): Promise<string> {
+  try {
+    const response = await fetch(articleUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; EMGNewsBot/1.0)",
+        "Accept": "text/html,application/xhtml+xml"
+      },
+      redirect: "follow"
+    });
+    if (!response.ok) return "";
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) return "";
+
+    const extract = async (selector: string): Promise<string> => {
+      let captured = false;
+      let depth = 0;
+      let value = "";
+      const handler = {
+        element(element: any) {
+          captured = true;
+          depth++;
+          element.onEndTag(() => {
+            depth--;
+            if (depth <= 0) captured = false;
+          });
+        },
+        text(chunk: any) {
+          if (captured) value += chunk.text;
+        }
+      };
+      await new HTMLRewriter()
+        .on(selector, handler)
+        .on("script, style, noscript, nav, footer, header, aside, form", {
+          element(element: any) { element.remove(); }
+        })
+        .transform(response.clone())
+        .text();
+      return value.replace(/\\s+/g, " ").trim();
+    };
+
+    let articleText = await extract("article");
+    if (articleText.length < 350) articleText = await extract("main");
+    if (articleText.length < 350) return "";
+    return articleText.slice(0, 14000);
+  } catch (error) {
+    console.error("Article extraction failed:", articleUrl, error);
+    return "";
+  }
+}
+
 function normalizeForComparison(value: string): string[] {
   const stopWords = new Set(["это","этот","эта","эти","также","после","перед","который","которая","которые","the","and","for","with","that","this","from","have","has","will","was","were","are","into","about","что","как","для","при","его","ее","они","она","это","или","над","под","был","была","были"]);
   return (value || "").toLowerCase()
@@ -475,14 +526,24 @@ const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url
             const duplicate = !!exactExisting || isSameStory(title, description || title, recentExisting.results || []);
 
             if (!duplicate) {
-              const sourceText = description || title;
+              let sourceText = description;
+              // Короткий RSS-анонс дополняем текстом непосредственно со страницы первоисточника.
+              if (sourceText.length < 1200) {
+                const articleText = await fetchFullArticleText(link);
+                if (articleText.length > sourceText.length) sourceText = articleText;
+              }
+
+              const hasUsableSourceText = sourceText.replace(/\\s+/g, " ").trim().length >= 350;
               const insertResult = await env.DB.prepare(
-                "INSERT INTO news (title, content, raw_title, raw_content, source_url, source_name, category, section, published_at, processed, editorial_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'pending')"
-              ).bind(title, sourceText, title, sourceText, link, feed.source, feed.cat, section, pubDate.toISOString()).run();
-              
+                "INSERT INTO news (title, content, raw_title, raw_content, source_url, source_name, category, section, published_at, processed, editorial_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)"
+              ).bind(title, sourceText || title, title, sourceText, link, feed.source, feed.cat, section, pubDate.toISOString(), hasUsableSourceText ? "pending" : "review").run();
+
               const newId = insertResult.meta.last_row_id;
 
-              if (env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY !== "") {
+              if (!hasUsableSourceText) {
+                filtered++;
+                console.log("Sent to review: insufficient source text", newId, link);
+              } else if (env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY !== "") {
                 const aiResult = await rewriteWithAI(title, sourceText, env.DEEPSEEK_API_KEY);
                 if (aiResult.success && aiResult.publish) {
                   const finalSection = resolveNewsSection(aiResult.section, title, sourceText);
