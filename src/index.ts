@@ -4,8 +4,9 @@ export interface Env {
   DEEPSEEK_API_KEY: string;
 }
 
-// Временно отключаем сбор новых RSS-новостей до завершения первичной очистки архива.
-const COLLECTION_PAUSED = true;
+// Основные новостные ленты работают. Афиша временно отключена отдельно до проверки географии событий.
+const COLLECTION_PAUSED = false;
+const AFISHA_COLLECTION_PAUSED = true;
 
 const RSS_BANTIKI = [
   { url: "https://www.sciencedaily.com/rss/top/science.xml", source: "ScienceDaily", cat: "Наука" },
@@ -168,7 +169,7 @@ export default {
         const limit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
         const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
         const query = section === 'all'
-          ? "SELECT * FROM news WHERE processed = 1 AND duplicate_of IS NULL AND section IN ('bantiki', 'politics', 'all') ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
+          ? "SELECT * FROM news WHERE processed = 1 AND duplicate_of IS NULL AND section IN ('bantiki', 'politics', 'all', 'afisha') ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
           : "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?";
         const statement = env.DB.prepare(query);
         const { results } = section === 'all'
@@ -685,8 +686,12 @@ const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url
 
   await processRSS(RSS_BANTIKI, 'bantiki');
   await processRSS(RSS_POLITICS, 'politics');
-  await processRSS(RSS_AFISHA, 'afisha');
-  messages.push({ afisha_pages: await processAfishaPages(env) });
+  if (!AFISHA_COLLECTION_PAUSED) {
+    await processRSS(RSS_AFISHA, 'afisha');
+    messages.push({ afisha_pages: await processAfishaPages(env) });
+  } else {
+    messages.push({ afisha: "paused_pending_moscow_region_validation" });
+  }
 
   const pending = await retryPending(env);
   const reviewed = await reviewPublished(env);
