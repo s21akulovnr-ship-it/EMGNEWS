@@ -398,8 +398,11 @@ async function reviewPublished(env: Env) {
       await env.DB.prepare("UPDATE news SET processed = 0, editorial_status = 'review', last_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(row.id).run();
       movedToReview++;
     } else {
+      const rawTitle = String(row.raw_title || "");
+      const rawContent = String(row.raw_content || "");
+      const section = resolveNewsSection(ai.section, rawTitle, rawContent);
       await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, last_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?")
-        .bind(ai.title, ai.text, ai.category, ai.section, row.id).run();
+        .bind(ai.title, ai.text, ai.category, section, row.id).run();
       updated++;
     }
   }
