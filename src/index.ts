@@ -5,7 +5,7 @@ export interface Env {
 }
 
 // Временно отключаем сбор новых RSS-новостей до завершения первичной очистки архива.
-const COLLECTION_PAUSED = false;
+const COLLECTION_PAUSED = true;
 
 const RSS_BANTIKI = [
   { url: "https://www.sciencedaily.com/rss/top/science.xml", source: "ScienceDaily", cat: "Наука" },
@@ -42,6 +42,31 @@ const POLITICS_BLACKLIST = [
   "болезн", "лечен", "спорт", "футбол", "хокке", "олимпиад", "кино", "сериал", 
   "концерт", "певц", "актер", "звезд", "шоу", "развлечен", "гороскоп", "погод"
 ];
+
+// Дополнительная проверка раздела только по исходному тексту.
+// Сильные политические маркеры не позволяют модели отправить явную политику в «Бантики».
+function hasPoliticalSignal(text: string): boolean {
+  const value = String(text || "").toLowerCase();
+  const signals = [
+    "президент", "правительств", "премьер-министр", "премьер министр",
+    "госдум", "совфед", "парламент", "депутат", "сенатор", "законопроект",
+    "министр", "министерств", "мид ", "дипломат", "санкци", "выбор",
+    "избират", "политик", "партия", "государственн", "чиновник",
+    "кремл", "белый дом", "госдеп", "нато", "саммит", "переговор",
+    "внешнеполит", "международн", "указ", "постановлен",
+    "president", "government", "prime minister", "parliament", "congress",
+    "senate", "minister", "ministry", "election", "political", "diplomacy",
+    "sanctions", "foreign policy", "white house", "state department",
+    "kremlin", "lawmakers", "legislation", "summit", "treaty"
+  ];
+  return signals.some(signal => value.includes(signal));
+}
+
+function resolveNewsSection(aiSection: string, title: string, sourceText: string): string {
+  return aiSection === "politics" || hasPoliticalSignal(title + " " + sourceText)
+    ? "politics"
+    : "bantiki";
+}
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -127,13 +152,11 @@ export default {
     }
 
     if (url.pathname === '/api/collect') {
-      if (COLLECTION_PAUSED) {
-        return new Response(JSON.stringify({ success: false, paused: true, message: "Сбор новостей временно остановлен до завершения очистки архива." }), {
-          status: 423, headers: { "Content-Type": "application/json" }
-        });
-      }
       try {
-        const results = await collectAndProcess(env);
+        // Пока очередь разгружается, ручной запуск обрабатывает pending без нового RSS-сбора.
+        const results = COLLECTION_PAUSED
+          ? await runMaintenanceOnly(env)
+          : await collectAndProcess(env);
         return new Response(JSON.stringify({ success: true, results }), {
           headers: { "Content-Type": "application/json" }
         });
@@ -328,23 +351,33 @@ async function translateLegacyTitles(env: Env) {
 }
 
 async function retryPending(env: Env) {
-  if (!env.DEEPSEEK_API_KEY) return { retried: 0, errors: 0 };
+  if (!env.DEEPSEEK_API_KEY) return { attempted: 0, published: 0, sent_to_review: 0, errors: 0 };
   const result = await env.DB.prepare(
-    "SELECT id, raw_title, raw_content FROM news WHERE processed = 0 AND duplicate_of IS NULL AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 3"
+    "SELECT id, raw_title, raw_content FROM news WHERE processed = 0 AND duplicate_of IS NULL AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 10"
   ).all();
-  let retried = 0;
+  let attempted = 0;
+  let published = 0;
+  let sentToReview = 0;
   let errors = 0;
   for (const row of (result.results || []) as any[]) {
-    const ai = await rewriteWithAI(String(row.raw_title || ""), String(row.raw_content || ""), env.DEEPSEEK_API_KEY);
+    attempted++;
+    const rawTitle = String(row.raw_title || "");
+    const rawContent = String(row.raw_content || "");
+    const ai = await rewriteWithAI(rawTitle, rawContent, env.DEEPSEEK_API_KEY);
     if (ai.success && ai.publish) {
+      const section = resolveNewsSection(ai.section, rawTitle, rawContent);
       await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
-        .bind(ai.title, ai.text, ai.category, ai.section, row.id).run();
-      retried++;
+        .bind(ai.title, ai.text, ai.category, section, row.id).run();
+      published++;
     } else if (ai.success) {
       await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0 WHERE id = ?").bind(row.id).run();
-    } else errors++;
+      sentToReview++;
+    } else {
+      errors++;
+      console.error("Pending AI Error:", row.id, ai.error);
+    }
   }
-  return { retried, errors };
+  return { attempted, published, sent_to_review: sentToReview, errors };
 }
 
 
@@ -449,8 +482,9 @@ const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url
               if (env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY !== "") {
                 const aiResult = await rewriteWithAI(title, sourceText, env.DEEPSEEK_API_KEY);
                 if (aiResult.success && aiResult.publish) {
+                  const finalSection = resolveNewsSection(aiResult.section, title, sourceText);
                   await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
-                    .bind(aiResult.title, aiResult.text, aiResult.category, aiResult.section, newId).run();
+                    .bind(aiResult.title, aiResult.text, aiResult.category, finalSection, newId).run();
                 } else if (aiResult.success) {
                   await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0 WHERE id = ?").bind(newId).run();
                 } else {
