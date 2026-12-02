@@ -167,9 +167,9 @@ async function rewriteWithAI(title: string, description: string, apiKey: string)
     
     const data = await response.json();
     const output = String(data.choices?.[0]?.message?.content || "").trim();
-    const lines = output.split(/\\r?\\n/);
-    const translatedTitle = (lines.shift() || title).replace(/^Заголовок:\\s*/i, "").trim() || title;
-    const story = lines.join("\\n").trim();
+    const lines = output.split(/\r?\n/);
+    const translatedTitle = (lines.shift() || title).replace(/^Заголовок:\s*/i, "").trim() || title;
+    const story = lines.join("\n").trim();
     return { success: true, title: translatedTitle, text: story || output };
   } catch (e: any) {
     return { success: false, text: "", error: e.message };
