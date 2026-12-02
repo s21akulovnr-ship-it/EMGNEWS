@@ -44,7 +44,6 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    // Создаем таблицу с новой колонкой processed
     if (url.pathname === '/api/init') {
       try {
         await env.DB.prepare(`
@@ -62,7 +61,7 @@ export default {
             UNIQUE(source_url)
           )
         `).run();
-        return new Response("Таблица обновлена (добавлена колонка processed)!");
+        return new Response("Таблица обновлена!");
       } catch (e: any) {
         return new Response("Ошибка: " + e.message, { status: 500 });
       }
@@ -84,7 +83,6 @@ export default {
       }
     }
 
-    // Запуск сбора и обработки
     if (url.pathname === '/api/collect') {
       try {
         const results = await collectAndProcess(env);
@@ -110,7 +108,6 @@ export default {
   }
 };
 
-// --- ФУНКЦИЯ ОБРАБОТКИ ТЕКСТА ЧЕРЕЗ DEEPSEEK ---
 async function rewriteWithAI(title: string, description: string, apiKey: string): Promise<string> {
   const prompt = `Ты — редактор радио «ЭФИР». Напиши короткую новость (6-7 строк) на основе этого заголовка и текста. Пиши живым, но сухим языком, без воды. Текст должен отличаться от исходника. Верни только готовый текст.
 Заголовок: ${title}
@@ -119,10 +116,7 @@ async function rewriteWithAI(title: string, description: string, apiKey: string)
   try {
     const response = await fetch('https://api.deepseek.com/chat/completions', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`
-      },
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
       body: JSON.stringify({
         model: 'deepseek-chat',
         messages: [{ role: 'user', content: prompt }],
@@ -146,24 +140,13 @@ async function collectAndProcess(env: Env) {
 
   const clean = (str: string) => {
     if (!str) return "";
-    return str
-      .replace(/<!\[CDATA\[|\]\]>/g, '')
-      .replace(/&quot;/g, '"')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/<[^>]*>?/gm, '')
-      .trim();
+    return str.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/<[^>]*>?/gm, '').trim();
   };
 
   const isPolitics = (text: string) => {
     const lowerText = text.toLowerCase();
-    for (const word of POLITICS_BLACKLIST) {
-      if (lowerText.includes(word)) return false;
-    }
-    for (const word of POLITICS_MUST_HAVE) {
-      if (lowerText.includes(word)) return true;
-    }
+    for (const word of POLITICS_BLACKLIST) { if (lowerText.includes(word)) return false; }
+    for (const word of POLITICS_MUST_HAVE) { if (lowerText.includes(word)) return true; }
     return false;
   };
 
@@ -178,7 +161,7 @@ async function collectAndProcess(env: Env) {
         
         let added = 0;
         let filtered = 0;
-        const MAX_ITEMS_PER_FEED = 5; // Берем только 5 новостей с источника, чтобы не жечь токены
+        const MAX_ITEMS_PER_FEED = 2; 
 
         for (let i = 0; i < items.length && i < MAX_ITEMS_PER_FEED; i++) {
           const item = items[i];
@@ -207,21 +190,16 @@ async function collectAndProcess(env: Env) {
             ).bind(link, titlePrefix).first();
 
             if (!existing) {
-              // 1. Сохраняем сырую новость в базу (processed = 0)
               const insertResult = await env.DB.prepare(
                 "INSERT INTO news (title, content, source_url, source_name, category, section, published_at, processed) VALUES (?, ?, ?, ?, ?, ?, ?, 0)"
               ).bind(title, description || title, link, feed.source, feed.cat, section, pubDate.toISOString()).run();
               
               const newId = insertResult.meta.last_row_id;
 
-              // 2. Отправляем в AI (только если есть ключ)
               if (env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY !== "") {
                 const aiText = await rewriteWithAI(title, description || title, env.DEEPSEEK_API_KEY);
                 if (aiText && aiText !== "Ошибка AI") {
-                  // Обновляем запись в базе: меняем заголовок на новый и ставим processed = 1
-                  await env.DB.prepare(
-                    "UPDATE news SET title = ?, content = ?, processed = 1 WHERE id = ?"
-                  ).bind(title, aiText, newId).run();
+                  await env.DB.prepare("UPDATE news SET title = ?, content = ?, processed = 1 WHERE id = ?").bind(title, aiText, newId).run();
                 }
               }
               added++;
