@@ -4,6 +4,9 @@ export interface Env {
   DEEPSEEK_API_KEY: string;
 }
 
+// Временно отключаем сбор новых RSS-новостей до завершения первичной очистки архива.
+const COLLECTION_PAUSED = true;
+
 const RSS_BANTIKI = [
   { url: "https://www.sciencedaily.com/rss/top/science.xml", source: "ScienceDaily", cat: "Наука" },
   { url: "https://www.sciencedaily.com/rss/strange_offbeat.xml", source: "ScienceDaily", cat: "Удивительное" },
@@ -124,6 +127,11 @@ export default {
     }
 
     if (url.pathname === '/api/collect') {
+      if (COLLECTION_PAUSED) {
+        return new Response(JSON.stringify({ success: false, paused: true, message: "Сбор новостей временно остановлен до завершения очистки архива." }), {
+          status: 423, headers: { "Content-Type": "application/json" }
+        });
+      }
       try {
         const results = await collectAndProcess(env);
         return new Response(JSON.stringify({ success: true, results }), {
@@ -144,6 +152,10 @@ export default {
   },
 
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    if (COLLECTION_PAUSED) {
+      await runMaintenanceOnly(env);
+      return;
+    }
     await collectAndProcess(env);
   }
 };
@@ -359,6 +371,15 @@ async function reviewPublished(env: Env) {
     }
   }
   return { checked, updated, moved_to_review: movedToReview, errors };
+}
+
+async function runMaintenanceOnly(env: Env) {
+  await ensureSchema(env);
+  const pending = await retryPending(env);
+  const reviewed = await reviewPublished(env);
+  const titles = await translateLegacyTitles(env);
+  const dedup = await deduplicateRecent(env);
+  return { maintenance: { pending, reviewed, titles, dedup }, collection: "paused" };
 }
 
 async function collectAndProcess(env: Env) {
