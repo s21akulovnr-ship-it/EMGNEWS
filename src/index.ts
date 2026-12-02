@@ -71,6 +71,7 @@ export default {
 
     if (url.pathname === '/api/news') {
       try {
+        await ensureSchema(env);
         const section = url.searchParams.get('section') || 'bantiki';
         const limit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
         const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
@@ -137,6 +138,15 @@ export default {
   }
 };
 
+
+async function ensureSchema(env: Env) {
+  try {
+    await env.DB.prepare("ALTER TABLE news ADD COLUMN duplicate_of INTEGER DEFAULT NULL").run();
+  } catch (_) {
+    // Колонка уже существует.
+  }
+}
+
 async function rewriteWithAI(title: string, description: string, apiKey: string): Promise<{ success: boolean, title: string, text: string, error?: string }> {
   const prompt = `Ты — редактор новостной редакции «ЭФИР». Подготовь полноценный новостной сюжет на русском языке из 6–7 содержательных предложений.
 СТРОГИЕ ПРАВИЛА:
@@ -184,7 +194,7 @@ function normalizeForComparison(value: string): string[] {
   return (value || "").toLowerCase()
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/ё/g, "е")
-    .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .split(/\s+/)
     .filter(word => word.length > 2 && !stopWords.has(word));
 }
@@ -296,6 +306,7 @@ async function retryPending(env: Env) {
 }
 
 async function collectAndProcess(env: Env) {
+  await ensureSchema(env);
   const messages: any[] = [];
   const twoDaysAgo = new Date();
   twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
