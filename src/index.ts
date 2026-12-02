@@ -5,7 +5,7 @@ export interface Env {
 }
 
 // Временно отключаем сбор новых RSS-новостей до завершения первичной очистки архива.
-const COLLECTION_PAUSED = true;
+const COLLECTION_PAUSED = false;
 
 const RSS_BANTIKI = [
   { url: "https://www.sciencedaily.com/rss/top/science.xml", source: "ScienceDaily", cat: "Наука" },
@@ -646,6 +646,7 @@ const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url
 
   await processRSS(RSS_BANTIKI, 'bantiki');
   await processRSS(RSS_POLITICS, 'politics');
+  await processRSS(RSS_AFISHA, 'afisha');
 
   const pending = await retryPending(env);
   const reviewed = await reviewPublished(env);
