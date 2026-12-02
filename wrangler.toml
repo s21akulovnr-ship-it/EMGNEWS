@@ -10,6 +10,9 @@ binding = "DB"
 database_name = "emgnews-db"
 database_id = "133e1db7-e6f8-406c-8718-7c8515f5f6f1"
 
+[vars]
+DEEPSEEK_API_KEY = "b5316faf-cd49-4836-992f-af66946f2031"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
