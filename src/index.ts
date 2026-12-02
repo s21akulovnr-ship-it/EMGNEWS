@@ -21,19 +21,13 @@ const RSS_POLITICS = [
   { url: "https://www.interfax.ru/rss.asp", source: "Интерфакс", cat: "Политика" }
 ];
 
-// --- РАСШИРЕННЫЙ ФИЛЬТР ПОЛИТИКИ ---
 const POLITICS_MUST_HAVE = [
-  // Власть и ведомства
   "росси", "рф", "путин", "кремл", "госдум", "совфед", "мид", "лавров", "песков", 
   "минобороны", "правительств", "кабмин", "мишустин", "премьер", "министр", "ведомств",
   "цб", "центробанк", "набиуллин", "федеральн", "госсовет", "администраци", "чиновник",
   "депутат", "сенатор", "парламент", "законопроект", "указ", "постановление",
-  
-  // Международка с Россией
   "украин", "санкци", "нато", "байден", "трамп", "сша", "переговор", "саммит", 
   "дипломат", "конфликт", "договор", "соглашени", "внешнеполитическ",
-  
-  // Экономика и госкорпорации
   "госкорпораци", "ростех", "роснефт", "газпром", "роскосмос", "бюджет", "налоги", 
   "тариф", "госдолг", "инфляци", "ключевая ставка"
 ];
@@ -131,19 +125,62 @@ async function collectNews(env: Env) {
 
   const isPolitics = (text: string) => {
     const lowerText = text.toLowerCase();
-    
-    // 1. Проверяем стоп-слова
     for (const word of POLITICS_BLACKLIST) {
       if (lowerText.includes(word)) return false;
     }
-    
-    // 2. Проверяем обязательные слова
     for (const word of POLITICS_MUST_HAVE) {
       if (lowerText.includes(word)) return true;
     }
-    
     return false;
   };
+
+  // Новая функция: скачивает страницу и вытаскивает текст
+  async function fetchArticleText(url: string): Promise<string> {
+    try {
+      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
+      if (!res.ok) return "";
+      const html = await res.text();
+
+      // Убираем скрипты, стили, меню, футеры
+      let text = html
+        .replace(/<script[\s\S]*?<\/script>/gi, '')
+        .replace(/<style[\s\S]*?<\/style>/gi, '')
+        .replace(/<nav[\s\S]*?<\/nav>/gi, '')
+        .replace(/<header[\s\S]*?<\/header>/gi, '')
+        .replace(/<footer[\s\S]*?<\/footer>/gi, '')
+        .replace(/<aside[\s\S]*?<\/aside>/gi, '');
+
+      // Пытаемся найти основной блок (article, main, или div с большим текстом)
+      let mainContent = "";
+      const articleMatch = text.match(/<article[\s\S]*?<\/article>/i);
+      if (articleMatch) {
+        mainContent = articleMatch[0];
+      } else {
+        const mainMatch = text.match(/<main[\s\S]*?<\/main>/i);
+        if (mainMatch) {
+          mainContent = mainMatch[0];
+        } else {
+          // Если нет article/main, берем все параграфы
+          mainContent = text;
+        }
+      }
+
+      // Вытаскиваем текст из параграфов
+      const paragraphs = mainContent.match(/<p[^>]*>([\s\S]*?)<\/p>/gi) || [];
+      let fullText = "";
+      for (const p of paragraphs) {
+        const cleaned = clean(p);
+        if (cleaned.length > 30) {
+          fullText += cleaned + "\n";
+        }
+        if (fullText.length > 800) break; // Ограничиваем 800 символами
+      }
+
+      return fullText.trim();
+    } catch (e) {
+      return "";
+    }
+  }
 
   async function processRSS(feeds: any[], section: string) {
     for (const feed of feeds) {
@@ -165,16 +202,26 @@ async function collectNews(env: Env) {
           if (titleMatch && linkMatch) {
             const title = clean(titleMatch[1]);
             const link = clean(linkMatch[1]);
-            const description = descMatch ? clean(descMatch[1]) : "";
+            let description = descMatch ? clean(descMatch[1]) : "";
             const pubDateStr = dateMatch ? clean(dateMatch[1]) : new Date().toISOString();
             const pubDate = new Date(pubDateStr);
 
             if (pubDate < twoDaysAgo) continue;
-            if (!link || (!description && !title)) continue;
+            if (!link || !title) continue;
 
             if (section === 'politics') {
               const fullText = `${title} ${description}`;
               if (!isPolitics(fullText)) {
+                filtered++;
+                continue;
+              }
+            }
+
+            // Если описание короткое — идем на сайт за текстом
+            if (description.length < 50) {
+              description = await fetchArticleText(link);
+              // Если и там пусто — пропускаем
+              if (description.length < 50) {
                 filtered++;
                 continue;
               }
@@ -187,7 +234,7 @@ async function collectNews(env: Env) {
             if (!existing) {
               await env.DB.prepare(
                 "INSERT INTO news (title, content, source_url, source_name, category, section, published_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
-              ).bind(title, description || "Текст новости доступен по ссылке.", link, feed.source, feed.cat, section, pubDate.toISOString()).run();
+              ).bind(title, description, link, feed.source, feed.cat, section, pubDate.toISOString()).run();
               added++;
             }
           }
