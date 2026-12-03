@@ -274,6 +274,7 @@ async function ensureSchema(env: Env) {
     "ALTER TABLE news ADD COLUMN score_version TEXT DEFAULT NULL"
   ];
   for (const sql of migrations) { try { await env.DB.prepare(sql).run(); } catch (_) {} }
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS collection_state (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)").run();
   schemaReady = true;
 }
 
@@ -590,7 +591,7 @@ async function retryPending(env: Env) {
   // Старые записи, в которых сохранился только заголовок, нельзя отдавать модели как полноценную новость.
   if (!env.DEEPSEEK_API_KEY) return { attempted: 0, published: 0, sent_to_review: 0, errors: 0, insufficient_source_text: 0 };
   const result = await env.DB.prepare(
-    "SELECT id, raw_title, raw_content, source_name FROM news WHERE processed = 0 AND duplicate_of IS NULL AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND length(trim(raw_content)) > 0 AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 30"
+    "SELECT id, raw_title, raw_content, source_name FROM news WHERE processed = 0 AND duplicate_of IS NULL AND raw_title IS NOT NULL AND raw_content IS NOT NULL AND length(trim(raw_content)) > 0 AND COALESCE(editorial_status, 'pending') = 'pending' ORDER BY id ASC LIMIT 3"
   ).all();
   let attempted = 0;
   let published = 0;
@@ -765,14 +766,29 @@ async function collectAndProcess(env: Env) {
     }
   }
 
-  // На этом этапе собираем только «Бантики». Политика и афиша остаются выключенными.
-  await processRSS(RSS_BANTIKI, 'bantiki');
-  messages.push({ other_sections: "paused" });
+  // Один вызов Worker обрабатывает только одну RSS-ленту.
+  // Индекс следующей ленты хранится в D1, поэтому прогресс не теряется между вызовами.
+  const state = await env.DB.prepare("SELECT value FROM collection_state WHERE key = 'bantiki_feed_index'").first();
+  const feedIndex = Number(state?.value || 0) % RSS_BANTIKI.length;
+  const selectedFeed = RSS_BANTIKI[feedIndex];
+  const nextFeedIndex = (feedIndex + 1) % RSS_BANTIKI.length;
+  await env.DB.prepare(
+    "INSERT INTO collection_state (key, value, updated_at) VALUES ('bantiki_feed_index', ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP"
+  ).bind(String(nextFeedIndex)).run();
 
+  await processRSS([selectedFeed], 'bantiki');
+  messages.push({
+    other_sections: "paused",
+    batch: "one_feed_per_invocation",
+    current_feed_index: feedIndex,
+    next_feed_index: nextFeedIndex,
+    next_feed: RSS_BANTIKI[nextFeedIndex].source
+  });
+
+  // Обслуживаем только небольшую очередь. Повторная AI-проверка уже опубликованных
+  // новостей и массовый перевод старых заголовков не запускаются при каждом сборе.
   const pending = await retryPending(env);
-  const reviewed = await reviewPublished(env);
-  const titles = await translateLegacyTitles(env);
   const dedup = await deduplicateRecent(env);
-  messages.push({ maintenance: { pending, reviewed, titles, dedup } });
+  messages.push({ maintenance: { pending, dedup } });
   return messages;
 }
