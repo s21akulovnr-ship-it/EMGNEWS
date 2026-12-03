@@ -108,15 +108,15 @@ function resolveNewsSection(aiSection: string, title: string, sourceText: string
 function isSubstantiveSourceText(title: string, sourceText: string): boolean {
   const clean = (value: string) => String(value || "")
     .replace(/<[^>]*>/g, " ")
-    .replace(/[\\u00A0\\u200B-\\u200D\\uFEFF]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/[\u00A0\u200B-\u200D\uFEFF]/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .toLowerCase()
     .replace(/ё/g, "е");
   const body = clean(sourceText);
   const headline = clean(title);
   if (!body || body.length < 100) return false;
-  const bodyWords = body.split(/[^\\p{L}\\p{N}]+/u).filter(Boolean);
+  const bodyWords = body.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (bodyWords.length < 16) return false;
   if (headline && diceSimilarity(headline, body) >= 0.82) return false;
   // Отсекаем повтор заголовка с незначительными добавками вроде подписи или рубрики.
