@@ -657,16 +657,16 @@ async function collectAndProcess(env: Env) {
         const response = await fetch(feed.url, { headers: { "User-Agent": "Mozilla/5.0" } });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const text = await response.text();
-        const items = text.match(/<item>[\\s\\S]*?<\\/item>/g) || [];
+        const items = text.match(/<item>[\s\S]*?<\/item>/g) || [];
         let added = 0, filtered = 0, aiErrors = 0, lowScore = 0, duplicates = 0;
         const MAX_CANDIDATES_PER_FEED = 10;
         for (let i = 0; i < items.length && i < MAX_CANDIDATES_PER_FEED; i++) {
           const item = items[i];
-          const titleMatch = item.match(/<title>(.*?)<\\/title>/);
-          const linkMatch = item.match(/<link>(.*?)<\\/link>/);
-          const descMatch = item.match(/<description>([\\s\\S]*?)<\\/description>/);
-          const encodedMatch = item.match(/<(?:content:encoded|encoded)>([\\s\\S]*?)<\\/(?:content:encoded|encoded)>/i);
-          const dateMatch = item.match(/<pubDate>(.*?)<\\/pubDate>/);
+          const titleMatch = item.match(/<title>(.*?)<\/title>/);
+          const linkMatch = item.match(/<link>(.*?)<\/link>/);
+          const descMatch = item.match(/<description>([\s\S]*?)<\/description>/);
+          const encodedMatch = item.match(/<(?:content:encoded|encoded)>([\s\S]*?)<\/(?:content:encoded|encoded)>/i);
+          const dateMatch = item.match(/<pubDate>(.*?)<\/pubDate>/);
           if (!titleMatch || !linkMatch) continue;
           const title = clean(titleMatch[1]);
           const link = clean(linkMatch[1]);
