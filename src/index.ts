@@ -234,6 +234,51 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/debug-knife') {
+      try {
+        const feedResponse = await fetch("https://knife.media/feed/", {
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; EMGNEWS/1.0)", "Accept": "application/rss+xml, application/xml, text/xml, */*" },
+          redirect: "follow"
+        });
+        const feedText = await feedResponse.text();
+        const items = feedText.match(/<item>[\\s\\S]*?<\\/item>/g) || [];
+        const first = items[0] || "";
+        const linkMatch = first.match(/<link>([\\s\\S]*?)<\\/link>/i);
+        const titleMatch = first.match(/<title>([\\s\\S]*?)<\\/title>/i);
+        const descriptionMatch = first.match(/<description>([\\s\\S]*?)<\\/description>/i);
+        const articleUrl = linkMatch ? linkMatch[1].replace(/<!\\[CDATA\\[|\\]\\]>/g, "").trim() : "";
+        let page: any = { url: articleUrl, fetched: false };
+        if (articleUrl) {
+          const response = await fetch(articleUrl, {
+            headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "Accept": "text/html,application/xhtml+xml" },
+            redirect: "follow"
+          });
+          const html = await response.text();
+          page = {
+            url: response.url,
+            status: response.status,
+            content_type: response.headers.get("content-type"),
+            html_length: html.length,
+            has_article: /<article[\\s>]/i.test(html),
+            has_main: /<main[\\s>]/i.test(html),
+            has_body: /<body[\\s>]/i.test(html),
+            has_article_body: /articleBody/i.test(html),
+            has_json_ld: /application\\/ld\\+json/i.test(html),
+            has_next_data: /__NEXT_DATA__/i.test(html),
+            has_wp_content: /wp-content|entry-content|post-content/i.test(html),
+            sample: html.slice(0, 700)
+          };
+        }
+        return new Response(JSON.stringify({
+          feed: { status: feedResponse.status, content_type: feedResponse.headers.get("content-type"), length: feedText.length, items: items.length },
+          first_item: { title: titleMatch?.[1]?.replace(/<[^>]*>/g, "").slice(0, 250) || "", description_length: descriptionMatch?.[1]?.replace(/<[^>]*>/g, "").length || 0 },
+          page
+        }), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: { "Content-Type": "application/json" } });
+      }
+    }
+
     if (url.pathname === '/api/collect') {
       try {
         const results = await collectAndProcess(env);
