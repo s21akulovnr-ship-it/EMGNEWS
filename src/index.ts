@@ -15,7 +15,6 @@ const RSS_BANTIKI = [
   { url: "https://api.quantamagazine.org/feed/", source: "Quanta", cat: "Наука" },
   { url: "https://gorillagazette.co.uk/feed.xml", source: "Gorilla Gazette", cat: "Удивительное" },
   { url: "https://www.atlasobscura.com/feeds/latest", source: "Atlas Obscura", cat: "Удивительное" },
-  { url: "https://www.mentalfloss.com/rss.xml", source: "Mental Floss", cat: "Удивительное" },
   { url: "https://daily.afisha.ru/export/rss/google_newsstand/", source: "Афиша Daily", cat: "Удивительное" },
   { url: "https://knife.media/feed/", source: "Нож", cat: "Удивительное" }
 ];
