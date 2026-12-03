@@ -652,6 +652,7 @@ async function collectAndProcess(env: Env) {
   };
 
   async function processRSS(feeds: any[], section: string) {
+    await ensureSchema(env);
     for (const feed of feeds) {
       try {
         const response = await fetch(feed.url, { headers: { "User-Agent": "Mozilla/5.0" } });
