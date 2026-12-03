@@ -289,6 +289,7 @@ section="review" и publish=false — если исходника недоста
 Необычная инициатива мэра или чиновника может быть «Бантиками» только тогда, когда в центре материала — необычная общественная история, а не политическое заявление или административная рутина.
 Если не уверен, подходит ли материал для «Бантиков», выбирай section="review" и publish=false.
 Никаких фраз от имени редакции, анонсов следующих выпусков, экспертных комментариев или заключений.
+ОБЯЗАТЕЛЬНОЕ ОГРАНИЧЕНИЕ ДЛЯ «БАНТИКОВ»: если section="bantiki", поле content должно содержать НЕ БОЛЕЕ 80 слов. Заголовок не входит в лимит. Самостоятельно выбери самые важные факты и напиши короткий цельный пересказ; не обрывай текст механически. Сохраняй факты, имена, цифры, смысл и атрибуцию. Второстепенные подробности опускай. Это ограничение длины, а не причина отклонять новость.
 Если section="bantiki", дополнительно оцени ИНТЕРЕСНОСТЬ материала по шкале 0–100: необычность и оригинальность — 0–25; интерес широкой аудитории — 0–20; значимость открытия/события — 0–20; эффект удивления и любопытства — 0–15; новизна информации — 0–10; качество и полнота исходного материала — 0–10. Сумма interest_score должна точно равняться сумме шести чисел в interest_breakdown. Оценивай фактическое содержание, а не громкость заголовка и не известность источника. Если материал не заслуживает раздела "bantiki", укажи другой section и interest_score=0.
 Для разделов кроме "bantiki" укажи interest_score=0 и все значения interest_breakdown=0.
 Верни ТОЛЬКО корректный JSON без Markdown и пояснений:
@@ -317,7 +318,31 @@ ${sourceText}`;
     const data: any = await response.json();
     let output = String(data.choices?.[0]?.message?.content || "").trim();
     output = output.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
-    const parsed = JSON.parse(output);
+    let parsed = JSON.parse(output);
+    const countWords = (value: string) => (value.match(/[\\p{L}\\p{N}]+/gu) || []).length;
+    if (parsed.section === "bantiki" && countWords(String(parsed.content || "")) > 80) {
+      for (let attempt = 0; attempt < 2 && countWords(String(parsed.content || "")) > 80; attempt++) {
+        const retryResponse = await fetch('https://api.deepseek.com/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+          body: JSON.stringify({
+            model: 'deepseek-flash',
+            thinking: { type: 'disabled' },
+            messages: [{ role: 'user', content: prompt + "\\n\\nПОВТОРНАЯ РЕДАКТОРСКАЯ ПРАВКА: предыдущий вариант превышает лимит 80 слов. Перепиши поле content заново, сократи до 80 слов или меньше, сохранив главные факты и смысл. Не отказывайся от новости и не меняй оценку интересности без причины. Верни полный JSON в том же формате." }],
+            temperature: 0.1,
+            max_tokens: 750
+          })
+        });
+        if (!retryResponse.ok) throw new Error(`Не удалось повторно сократить новость: HTTP ${retryResponse.status}`);
+        const retryData: any = await retryResponse.json();
+        let retryOutput = String(retryData.choices?.[0]?.message?.content || "").trim();
+        retryOutput = retryOutput.replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "");
+        parsed = JSON.parse(retryOutput);
+      }
+    }
+    if (parsed.section === "bantiki" && countWords(String(parsed.content || "")) > 80) {
+      throw new Error("AI не смог сократить пересказ до 80 слов после двух повторных попыток");
+    }
     const categories = ["Политика","Экономика","Общество","Международное","Культура","Наука","Технологии","Космос","Удивительное","Спорт","Происшествия","Авто","Туризм","Здоровье"];
     if (!categories.includes(String(parsed.category))) throw new Error("AI вернул категорию вне разрешённого списка");
     if (parsed.section !== "politics" && parsed.section !== "bantiki" && parsed.section !== "all" && parsed.section !== "afisha" && parsed.section !== "review") throw new Error("AI вернул неизвестный раздел");
