@@ -15,7 +15,8 @@ const RSS_BANTIKI = [
   { url: "https://api.quantamagazine.org/feed/", source: "Quanta", cat: "Наука" },
   { url: "https://gorillagazette.co.uk/feed.xml", source: "Gorilla Gazette", cat: "Удивительное" },
   { url: "https://www.atlasobscura.com/feeds/latest", source: "Atlas Obscura", cat: "Удивительное" },
-  { url: "https://www.mentalfloss.com/rss.xml", source: "Mental Floss", cat: "Удивительное" }
+  { url: "https://www.mentalfloss.com/rss.xml", source: "Mental Floss", cat: "Удивительное" },
+  { url: "https://daily.afisha.ru/export/rss/google_newsstand/", source: "Афиша Daily", cat: "Удивительное" }
 ];
 
 const RSS_AFISHA = [
@@ -77,7 +78,7 @@ function isBantikiSource(sourceName: string): boolean {
 }
 
 function resolveNewsSection(aiSection: string, title: string, sourceText: string, sourceName = ""): "politics" | "bantiki" | "all" | "afisha" | "review" {
-  if (["Афиша Daily", "КП Афиша", "The City"].includes(sourceName)) return aiSection === "afisha" ? "afisha" : "review";
+  if (["КП Афиша", "The City"].includes(sourceName)) return aiSection === "afisha" ? "afisha" : "review";
   if (aiSection === "afisha") return "review";
   const politicalSignal = hasPoliticalSignal(title + " " + sourceText);
 
