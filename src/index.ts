@@ -172,8 +172,10 @@ export default {
         const limit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
         const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
         const query = section === 'all'
-          ? "SELECT * FROM news WHERE processed = 1 AND duplicate_of IS NULL AND section IN ('bantiki', 'politics', 'all', 'afisha') ORDER BY interest_score DESC, published_at DESC, id DESC LIMIT ? OFFSET ?"
-          : "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?";
+          ? "SELECT * FROM news WHERE processed = 1 AND duplicate_of IS NULL AND section IN ('bantiki', 'politics', 'all', 'afisha') ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
+          : section === 'bantiki'
+            ? "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL AND interest_score >= 55 ORDER BY interest_score DESC, published_at DESC, id DESC LIMIT ? OFFSET ?"
+            : "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?";
         const statement = env.DB.prepare(query);
         const { results } = section === 'all'
           ? await statement.bind(limit, offset).all()
@@ -326,7 +328,7 @@ ${sourceText}`;
     const resultText = String(parsed.content || "").trim();
     if (!resultTitle || !resultText) throw new Error("AI вернул пустой заголовок или текст");
     const interestScore = Number(parsed.interest_score ?? 0);
-    const breakdown = parsed.interest_breakdown && typeof parsed.interest_breakdown === "object" ? parsed.interest_breakdown : {};
+    const breakdown = parsed.interest_breakdown && typeof parsed.interest_breakdown === "object" ? parsed.interest_breakdown : { originality: 0, audience_interest: 0, significance: 0, surprise: 0, novelty: 0, source_quality: 0 };
     const scoreParts = ["originality","audience_interest","significance","surprise","novelty","source_quality"];
     const normalizedBreakdown: Record<string, number> = {};
     for (const key of scoreParts) {
