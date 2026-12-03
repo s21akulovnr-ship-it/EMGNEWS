@@ -210,6 +210,24 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/collect-afisha') {
+      try {
+        if (AFISHA_COLLECTION_PAUSED) {
+          return new Response(JSON.stringify({ success: false, error: "Afisha collection is paused" }), {
+            status: 503, headers: { "Content-Type": "application/json" }
+          });
+        }
+        const results = await processAfishaPages(env);
+        return new Response(JSON.stringify({ success: true, task: "afisha_only", results }), {
+          headers: { "Content-Type": "application/json" }
+        });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/collect') {
       try {
         // Пока очередь разгружается, ручной запуск обрабатывает pending без нового RSS-сбора.
@@ -334,7 +352,7 @@ async function processAfishaPages(env: Env) {
       }).transform(response).text();
       const base = new URL(page.url); const seen = new Set<string>();
       for (const item of found) {
-        if (checked >= 4) break;
+        if (checked >= 1) break;
         let articleUrl = ""; try { const u = new URL(item.url, base); if (u.hostname !== base.hostname || u.href === base.href) continue; if (page.source === "КП Афиша" && !u.pathname.startsWith("/afisha/msk/")) continue; articleUrl = u.href.split("#")[0]; } catch (_) { continue; }
         if (seen.has(articleUrl)) continue; seen.add(articleUrl);
         const articleTitle = String(item.title || "").replace(/\s+/g, " ").trim(); if (articleTitle.length < 18) continue;
