@@ -234,9 +234,16 @@ export default {
     }
 
     if (url.pathname === '/api/collect') {
-      return new Response(JSON.stringify({ success: false, error: "News collection and processing are paused" }), {
-        status: 503, headers: { "Content-Type": "application/json" }
-      });
+      try {
+        const results = await collectAndProcess(env);
+        return new Response(JSON.stringify({ success: true, task: "bantiki_only", results }), {
+          headers: { "Content-Type": "application/json" }
+        });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
     }
 
     try {
@@ -758,14 +765,9 @@ async function collectAndProcess(env: Env) {
     }
   }
 
+  // На этом этапе собираем только «Бантики». Политика и афиша остаются выключенными.
   await processRSS(RSS_BANTIKI, 'bantiki');
-  await processRSS(RSS_POLITICS, 'politics');
-  if (!AFISHA_COLLECTION_PAUSED) {
-    await processRSS(RSS_AFISHA, 'afisha');
-    messages.push({ afisha_pages: await processAfishaPages(env) });
-  } else {
-    messages.push({ afisha: "paused_pending_moscow_region_validation" });
-  }
+  messages.push({ other_sections: "paused" });
 
   const pending = await retryPending(env);
   const reviewed = await reviewPublished(env);
