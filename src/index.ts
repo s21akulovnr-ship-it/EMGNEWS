@@ -338,39 +338,57 @@ ${sourceText}`;
 async function processAfishaPages(env: Env) {
   const summary: any[] = [];
   for (const page of [
-    { url: "https://www.kp.ru/afisha/msk/obzory/kuda-shodit-v-moskve-na-vykhodnye/", source: "КП Афиша" },
+    { url: "https://www.kp.ru/afisha/msk/obzory/kuda-shodit-v-moskve-na-vyhodnye/", source: "КП Афиша" },
     { url: "https://thecity.m24.ru/air", source: "The City" }
   ]) {
     let added = 0, checked = 0, skipped = 0;
+    const reasons = { invalid_url: 0, short_title: 0, duplicate_url: 0, already_in_db: 0, empty_or_short_text: 0, no_moscow_signal: 0, ai_rejected: 0, duplicate_story: 0 };
     try {
-      const response = await fetch(page.url, { headers: { "User-Agent": "Mozilla/5.0" }, redirect: "follow" });
+      const response = await fetch(page.url, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "Accept": "text/html,application/xhtml+xml" }, redirect: "follow" });
       if (!response.ok) throw new Error("Listing HTTP " + response.status);
-      const found: any[] = []; let current: any = null;
+      const found: any[] = [];
+      let current: any = null;
       await new HTMLRewriter().on("a[href]", {
-        element(element: any) { current = { url: element.getAttribute("href") || "", title: "" }; element.onEndTag(() => { if (current) found.push(current); current = null; }); },
+        element(element: any) {
+          current = { url: element.getAttribute("href") || "", title: "" };
+          element.onEndTag(() => { if (current) found.push(current); current = null; });
+        },
         text(chunk: any) { if (current) current.title += chunk.text; }
       }).transform(response).text();
-      const base = new URL(page.url); const seen = new Set<string>();
+      const base = new URL(page.url);
+      const seen = new Set<string>();
+      let attempts = 0;
       for (const item of found) {
-        if (checked >= 1) break;
-        let articleUrl = ""; try { const u = new URL(item.url, base); if (u.hostname !== base.hostname || u.href === base.href) continue; if (page.source === "КП Афиша" && !u.pathname.startsWith("/afisha/msk/")) continue; articleUrl = u.href.split("#")[0]; } catch (_) { continue; }
-        if (seen.has(articleUrl)) continue; seen.add(articleUrl);
-        const articleTitle = String(item.title || "").replace(/\s+/g, " ").trim(); if (articleTitle.length < 18) continue;
-        const exists = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(articleUrl).first(); if (exists) { skipped++; continue; }
-        const sourceText = await fetchFullArticleText(articleUrl); if (!isSubstantiveSourceText(articleTitle, sourceText)) { skipped++; continue; }
+        if (checked >= 3 || attempts >= 18) break;
+        let articleUrl = "";
+        try {
+          const u = new URL(item.url, base);
+          if (u.hostname !== base.hostname || u.href === base.href) { reasons.invalid_url++; continue; }
+          if (page.source === "КП Афиша" && !u.pathname.startsWith("/afisha/msk/")) { reasons.invalid_url++; continue; }
+          articleUrl = u.href.split("#")[0];
+        } catch (_) { reasons.invalid_url++; continue; }
+        if (seen.has(articleUrl)) { reasons.duplicate_url++; continue; }
+        seen.add(articleUrl);
+        const articleTitle = String(item.title || "").replace(/\\s+/g, " ").trim();
+        if (articleTitle.length < 18) { reasons.short_title++; continue; }
+        const exists = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(articleUrl).first();
+        if (exists) { skipped++; reasons.already_in_db++; continue; }
+        attempts++;
+        const sourceText = await fetchFullArticleText(articleUrl);
+        if (!isSubstantiveSourceText(articleTitle, sourceText)) { skipped++; reasons.empty_or_short_text++; continue; }
         const geoText = (articleTitle + " " + sourceText).toLowerCase().replace(/ё/g, "е");
-        const moscowRegionSignals = ["москв", "подмосков", "московской области", "московская область", "химк", "мытищ", "красногорск", "одинцов", "балаших", "люберц", "королев", "королёв", "реутов", "домодедов", "пушкин", "серпухов", "коломн", "клин", "истра", "долгопрудн", "железнодорожн", "видное", "чехов", "раменск", "ногинск", "зеленоград"];
-        if (!moscowRegionSignals.some(signal => geoText.includes(signal))) { skipped++; continue; }
+        const moscowRegionSignals = ["москв", "подмосков", "московской области", "московская область", "химк", "мытищ", "красногорск", "одинцов", "балаших", "люберц", "королев", "реутов", "домодедов", "пушкин", "серпухов", "коломн", "клин", "истра", "долгопрудн", "железнодорожн", "видное", "чехов", "раменск", "ногинск", "зеленоград"];
+        if (!moscowRegionSignals.some(signal => geoText.includes(signal))) { skipped++; reasons.no_moscow_signal++; continue; }
         checked++;
         const ai = await rewriteWithAI(articleTitle, sourceText, env.DEEPSEEK_API_KEY, "afisha");
-        if (!ai.success || !ai.publish || ai.section !== "afisha") { skipped++; continue; }
-        const duplicate = await env.DB.prepare("SELECT id FROM news WHERE section = 'afisha' AND processed = 1 ORDER BY published_at DESC LIMIT 150").all();
-        if (isSameStory(ai.title, ai.text, duplicate.results || [])) { skipped++; continue; }
+        if (!ai.success || !ai.publish || ai.section !== "afisha") { skipped++; reasons.ai_rejected++; continue; }
+        const duplicate = await env.DB.prepare("SELECT id, title, content FROM news WHERE section = 'afisha' AND processed = 1 ORDER BY published_at DESC LIMIT 150").all();
+        if (isSameStory(ai.title, ai.text, duplicate.results || [])) { skipped++; reasons.duplicate_story++; continue; }
         await env.DB.prepare("INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'afisha',?,1,'published')").bind(ai.title, ai.text, articleTitle, sourceText, articleUrl, page.source, "Культура", new Date().toISOString()).run();
         added++;
       }
-      summary.push({ source: page.source, links_found: found.length, checked, added, skipped });
-    } catch (e: any) { summary.push({ source: page.source, error: e.message }); }
+      summary.push({ source: page.source, listing_url: page.url, links_found: found.length, checked, added, skipped, reasons });
+    } catch (e: any) { summary.push({ source: page.source, listing_url: page.url, error: e.message, reasons }); }
   }
   return summary;
 }
@@ -379,7 +397,7 @@ async function fetchFullArticleText(articleUrl: string): Promise<string> {
   try {
     const response = await fetch(articleUrl, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; EMGNewsBot/1.0)",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml"
       },
       redirect: "follow"
@@ -407,7 +425,7 @@ async function fetchFullArticleText(articleUrl: string): Promise<string> {
       };
       await new HTMLRewriter()
         .on(selector, handler)
-        .on("script, style, noscript, nav, footer, header, aside, form", {
+        .on("script, style, noscript, nav, footer, header, aside, form, svg, button", {
           element(element: any) { element.remove(); }
         })
         .transform(response.clone())
@@ -416,8 +434,10 @@ async function fetchFullArticleText(articleUrl: string): Promise<string> {
     };
 
     let articleText = await extract("article");
-    if (articleText.length < 350) articleText = await extract("main");
-    if (articleText.length < 350) return "";
+    if (articleText.length < 200) articleText = await extract("main");
+    if (articleText.length < 200) articleText = await extract("[itemprop='articleBody']");
+    if (articleText.length < 200) articleText = await extract("body");
+    if (articleText.length < 100) return "";
     return articleText.slice(0, 14000);
   } catch (error) {
     console.error("Article extraction failed:", articleUrl, error);
