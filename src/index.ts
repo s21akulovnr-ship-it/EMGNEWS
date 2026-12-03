@@ -241,12 +241,12 @@ export default {
           redirect: "follow"
         });
         const feedText = await feedResponse.text();
-        const items = feedText.match(/<item>[\\s\\S]*?<\\/item>/g) || [];
+        const items = feedText.match(/<item>[\s\S]*?<\/item>/g) || [];
         const first = items[0] || "";
-        const linkMatch = first.match(/<link>([\\s\\S]*?)<\\/link>/i);
-        const titleMatch = first.match(/<title>([\\s\\S]*?)<\\/title>/i);
-        const descriptionMatch = first.match(/<description>([\\s\\S]*?)<\\/description>/i);
-        const articleUrl = linkMatch ? linkMatch[1].replace(/<!\\[CDATA\\[|\\]\\]>/g, "").trim() : "";
+        const linkMatch = first.match(/<link>([\s\S]*?)<\/link>/i);
+        const titleMatch = first.match(/<title>([\s\S]*?)<\/title>/i);
+        const descriptionMatch = first.match(/<description>([\s\S]*?)<\/description>/i);
+        const articleUrl = linkMatch ? linkMatch[1].replace(/<!\[CDATA\[|\]\]>/g, "").trim() : "";
         let page: any = { url: articleUrl, fetched: false };
         if (articleUrl) {
           const response = await fetch(articleUrl, {
@@ -259,11 +259,11 @@ export default {
             status: response.status,
             content_type: response.headers.get("content-type"),
             html_length: html.length,
-            has_article: /<article[\\s>]/i.test(html),
-            has_main: /<main[\\s>]/i.test(html),
-            has_body: /<body[\\s>]/i.test(html),
+            has_article: /<article[\s>]/i.test(html),
+            has_main: /<main[\s>]/i.test(html),
+            has_body: /<body[\s>]/i.test(html),
             has_article_body: /articleBody/i.test(html),
-            has_json_ld: /application\\/ld\\+json/i.test(html),
+            has_json_ld: /application\/ld\+json/i.test(html),
             has_next_data: /__NEXT_DATA__/i.test(html),
             has_wp_content: /wp-content|entry-content|post-content/i.test(html),
             sample: html.slice(0, 700)
