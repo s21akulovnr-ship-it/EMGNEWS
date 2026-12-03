@@ -229,19 +229,9 @@ export default {
     }
 
     if (url.pathname === '/api/collect') {
-      try {
-        // Пока очередь разгружается, ручной запуск обрабатывает pending без нового RSS-сбора.
-        const results = COLLECTION_PAUSED
-          ? await runMaintenanceOnly(env)
-          : await collectAndProcess(env);
-        return new Response(JSON.stringify({ success: true, results }), {
-          headers: { "Content-Type": "application/json" }
-        });
-      } catch (e: any) {
-        return new Response(JSON.stringify({ error: e.message }), {
-          status: 500, headers: { "Content-Type": "application/json" }
-        });
-      }
+      return new Response(JSON.stringify({ success: false, error: "News collection and processing are paused" }), {
+        status: 503, headers: { "Content-Type": "application/json" }
+      });
     }
 
     try {
@@ -252,11 +242,8 @@ export default {
   },
 
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    if (COLLECTION_PAUSED) {
-      await runMaintenanceOnly(env);
-      return;
-    }
-    await collectAndProcess(env);
+    // Полная пауза: никакого сбора и фоновой обработки до повторного согласования.
+    return;
   }
 };
 
