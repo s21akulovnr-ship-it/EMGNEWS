@@ -319,7 +319,7 @@ ${sourceText}`;
     let output = String(data.choices?.[0]?.message?.content || "").trim();
     output = output.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
     let parsed = JSON.parse(output);
-    const countWords = (value: string) => (value.match(/[\\p{L}\\p{N}]+/gu) || []).length;
+    const countWords = (value: string) => (value.match(/[\p{L}\p{N}]+/gu) || []).length;
     if (parsed.section === "bantiki" && countWords(String(parsed.content || "")) > 80) {
       for (let attempt = 0; attempt < 2 && countWords(String(parsed.content || "")) > 80; attempt++) {
         const retryResponse = await fetch('https://api.deepseek.com/chat/completions', {
@@ -328,7 +328,7 @@ ${sourceText}`;
           body: JSON.stringify({
             model: 'deepseek-flash',
             thinking: { type: 'disabled' },
-            messages: [{ role: 'user', content: prompt + "\\n\\nПОВТОРНАЯ РЕДАКТОРСКАЯ ПРАВКА: предыдущий вариант превышает лимит 80 слов. Перепиши поле content заново, сократи до 80 слов или меньше, сохранив главные факты и смысл. Не отказывайся от новости и не меняй оценку интересности без причины. Верни полный JSON в том же формате." }],
+            messages: [{ role: 'user', content: prompt + "\n\nПОВТОРНАЯ РЕДАКТОРСКАЯ ПРАВКА: предыдущий вариант превышает лимит 80 слов. Перепиши поле content заново, сократи до 80 слов или меньше, сохранив главные факты и смысл. Не отказывайся от новости и не меняй оценку интересности без причины. Верни полный JSON в том же формате." }],
             temperature: 0.1,
             max_tokens: 750
           })
@@ -336,7 +336,7 @@ ${sourceText}`;
         if (!retryResponse.ok) throw new Error(`Не удалось повторно сократить новость: HTTP ${retryResponse.status}`);
         const retryData: any = await retryResponse.json();
         let retryOutput = String(retryData.choices?.[0]?.message?.content || "").trim();
-        retryOutput = retryOutput.replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "");
+        retryOutput = retryOutput.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
         parsed = JSON.parse(retryOutput);
       }
     }
