@@ -5,8 +5,8 @@ export interface Env {
 }
 
 // Основные новостные ленты работают. Афиша временно отключена отдельно до проверки географии событий.
-const COLLECTION_PAUSED = false;
-const AFISHA_COLLECTION_PAUSED = false;
+const COLLECTION_PAUSED = true;
+const AFISHA_COLLECTION_PAUSED = true;
 
 const RSS_BANTIKI = [
   { url: "https://www.sciencedaily.com/rss/top/science.xml", source: "ScienceDaily", cat: "Наука" },
