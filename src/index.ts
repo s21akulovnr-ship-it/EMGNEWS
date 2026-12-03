@@ -154,7 +154,10 @@ export default {
           "ALTER TABLE news ADD COLUMN raw_title TEXT",
           "ALTER TABLE news ADD COLUMN raw_content TEXT",
           "ALTER TABLE news ADD COLUMN editorial_status TEXT DEFAULT 'pending'",
-          "ALTER TABLE news ADD COLUMN last_reviewed_at DATETIME DEFAULT NULL"
+          "ALTER TABLE news ADD COLUMN last_reviewed_at DATETIME DEFAULT NULL",
+          "ALTER TABLE news ADD COLUMN interest_score INTEGER DEFAULT NULL",
+          "ALTER TABLE news ADD COLUMN interest_breakdown TEXT DEFAULT NULL",
+          "ALTER TABLE news ADD COLUMN score_version TEXT DEFAULT NULL"
         ]) { try { await env.DB.prepare(sql).run(); } catch (_) {} }
         return new Response("Таблица обновлена!");
       } catch (e: any) {
@@ -169,7 +172,7 @@ export default {
         const limit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
         const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
         const query = section === 'all'
-          ? "SELECT * FROM news WHERE processed = 1 AND duplicate_of IS NULL AND section IN ('bantiki', 'politics', 'all', 'afisha') ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
+          ? "SELECT * FROM news WHERE processed = 1 AND duplicate_of IS NULL AND section IN ('bantiki', 'politics', 'all', 'afisha') ORDER BY interest_score DESC, published_at DESC, id DESC LIMIT ? OFFSET ?"
           : "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?";
         const statement = env.DB.prepare(query);
         const { results } = section === 'all'
@@ -256,13 +259,16 @@ async function ensureSchema(env: Env) {
     "ALTER TABLE news ADD COLUMN raw_title TEXT",
     "ALTER TABLE news ADD COLUMN raw_content TEXT",
     "ALTER TABLE news ADD COLUMN editorial_status TEXT DEFAULT 'pending'",
-    "ALTER TABLE news ADD COLUMN last_reviewed_at DATETIME DEFAULT NULL"
+    "ALTER TABLE news ADD COLUMN last_reviewed_at DATETIME DEFAULT NULL",
+    "ALTER TABLE news ADD COLUMN interest_score INTEGER DEFAULT NULL",
+    "ALTER TABLE news ADD COLUMN interest_breakdown TEXT DEFAULT NULL",
+    "ALTER TABLE news ADD COLUMN score_version TEXT DEFAULT NULL"
   ];
   for (const sql of migrations) { try { await env.DB.prepare(sql).run(); } catch (_) {} }
   schemaReady = true;
 }
 
-async function rewriteWithAI(title: string, sourceText: string, apiKey: string, mode: "news" | "afisha" = "news"): Promise<{ success: boolean, title: string, text: string, category: string, section: string, publish: boolean, error?: string }> {
+async function rewriteWithAI(title: string, sourceText: string, apiKey: string, mode: "news" | "afisha" = "news"): Promise<{ success: boolean, title: string, text: string, category: string, section: string, publish: boolean, interest_score: number, interest_breakdown: Record<string, number>, error?: string }> {
   const prompt = mode === "afisha" ? `Ты — редактор городской афиши Москвы и Московской области.\nРаботай ИСКЛЮЧИТЕЛЬНО с текстом источника ниже. Не используй внешние знания, догадки и типичные сведения. Не придумывай даты, время, адреса, цены, имена, программу или организаторов.\nВ ленту допускаются ТОЛЬКО мероприятия, которые прямо проходят в Москве или Московской области. Для конкретного мероприятия место проведения должно быть явно указано в исходнике как Москва либо конкретный населённый пункт Московской области. Одного упоминания Москвы в статье недостаточно. Если город проведения неясен, мероприятие находится в другом регионе или географию нельзя подтвердить по тексту — верни publish=false.\nИз исходного материала подготовь ОДИН самостоятельный новостной сюжет об одном конкретном мероприятии. Если источник описывает подборку, выбери одно конкретное событие, о котором в тексте больше всего фактов; не объединяй разные события в одну новость.\nНапиши связный текст примерно на 7–8 строк (ориентир 90–130 слов), в стиле короткой редакционной новости, а не рекламного объявления или сухой карточки. Дай новостной заголовок. Объясни, что произойдёт и чем событие интересно, только если это прямо следует из источника. Даты, время, место и цену укажи только при наличии в источнике.\nЕсли невозможно составить содержательную новость об одном конкретном мероприятии в Москве или Московской области, верни publish=false.\nВерни ТОЛЬКО JSON: {"title":"заголовок","content":"текст новости","category":"Культура","section":"afisha","publish":true или false}.\nЗаголовок источника:\n${title}\nПолный текст источника:\n${sourceText}` : `Ты — строгий редактор новостного издания.
 РАБОТАЙ ТОЛЬКО С ТЕКСТОМ ИСХОДНОЙ НОВОСТИ НИЖЕ. Он является единственным источником фактов.
 Запрещено использовать внешние знания, память, догадки, типичные детали, фоновые сведения и выводы, которых прямо нет в исходном тексте.
@@ -281,8 +287,10 @@ section="review" и publish=false — если исходника недоста
 Необычная инициатива мэра или чиновника может быть «Бантиками» только тогда, когда в центре материала — необычная общественная история, а не политическое заявление или административная рутина.
 Если не уверен, подходит ли материал для «Бантиков», выбирай section="review" и publish=false.
 Никаких фраз от имени редакции, анонсов следующих выпусков, экспертных комментариев или заключений.
+Если section="bantiki", дополнительно оцени ИНТЕРЕСНОСТЬ материала по шкале 0–100: необычность и оригинальность — 0–25; интерес широкой аудитории — 0–20; значимость открытия/события — 0–20; эффект удивления и любопытства — 0–15; новизна информации — 0–10; качество и полнота исходного материала — 0–10. Сумма interest_score должна точно равняться сумме шести чисел в interest_breakdown. Оценивай фактическое содержание, а не громкость заголовка и не известность источника. Если материал не заслуживает раздела "bantiki", укажи другой section и interest_score=0.
+Для разделов кроме "bantiki" укажи interest_score=0 и все значения interest_breakdown=0.
 Верни ТОЛЬКО корректный JSON без Markdown и пояснений:
-{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics, bantiki, all или review","publish":true или false}
+{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics, bantiki, all или review","publish":true или false,"interest_score":0,"interest_breakdown":{"originality":0,"audience_interest":0,"significance":0,"surprise":0,"novelty":0,"source_quality":0}}
 Заголовок источника:
 ${title}
 Полный текст источника:
@@ -302,7 +310,7 @@ ${sourceText}`;
     });
     if (!response.ok) {
       const errorText = await response.text();
-      return { success: false, title, text: "", category: "", section: "", publish: false, error: `HTTP ${response.status}: ${errorText}` };
+      return { success: false, title, text: "", category: "", section: "", publish: false, interest_score: 0, interest_breakdown: {}, error: `HTTP ${response.status}: ${errorText}` };
     }
     const data: any = await response.json();
     let output = String(data.choices?.[0]?.message?.content || "").trim();
@@ -317,7 +325,19 @@ ${sourceText}`;
     const resultTitle = String(parsed.title || "").trim();
     const resultText = String(parsed.content || "").trim();
     if (!resultTitle || !resultText) throw new Error("AI вернул пустой заголовок или текст");
-    return { success: true, title: resultTitle, text: resultText, category, section, publish: parsed.publish === true };
+    const interestScore = Number(parsed.interest_score ?? 0);
+    const breakdown = parsed.interest_breakdown && typeof parsed.interest_breakdown === "object" ? parsed.interest_breakdown : {};
+    const scoreParts = ["originality","audience_interest","significance","surprise","novelty","source_quality"];
+    const normalizedBreakdown: Record<string, number> = {};
+    for (const key of scoreParts) {
+      const value = Number((breakdown as any)[key]);
+      if (!Number.isFinite(value) || value < 0 || !Number.isInteger(value)) throw new Error("AI вернул некорректную разбивку рейтинга");
+      normalizedBreakdown[key] = value;
+    }
+    const breakdownTotal = Object.values(normalizedBreakdown).reduce((sum, value) => sum + value, 0);
+    if (!Number.isInteger(interestScore) || interestScore < 0 || interestScore > 100 || breakdownTotal !== interestScore) throw new Error("AI вернул некорректную оценку интересности");
+    if (section === "bantiki" && (normalizedBreakdown.originality > 25 || normalizedBreakdown.audience_interest > 20 || normalizedBreakdown.significance > 20 || normalizedBreakdown.surprise > 15 || normalizedBreakdown.novelty > 10 || normalizedBreakdown.source_quality > 10)) throw new Error("Оценка превышает максимум одного из критериев");
+    return { success: true, title: resultTitle, text: resultText, category, section, publish: parsed.publish === true, interest_score: interestScore, interest_breakdown: normalizedBreakdown };
   } catch (e: any) {
     return { success: false, title, text: "", category: "", section: "", publish: false, error: e.message };
   }
@@ -634,75 +654,76 @@ async function collectAndProcess(env: Env) {
       try {
         const response = await fetch(feed.url, { headers: { "User-Agent": "Mozilla/5.0" } });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        
         const text = await response.text();
-        const items = text.match(/<item>[\s\S]*?<\/item>/g) || [];
-        
-        let added = 0;
-        let filtered = 0;
-        let aiErrors = 0;
-        const MAX_ITEMS_PER_FEED = 2; 
-
-        for (let i = 0; i < items.length && i < MAX_ITEMS_PER_FEED; i++) {
+        const items = text.match(/<item>[\\s\\S]*?<\\/item>/g) || [];
+        let added = 0, filtered = 0, aiErrors = 0, lowScore = 0, duplicates = 0;
+        const MAX_CANDIDATES_PER_FEED = 10;
+        for (let i = 0; i < items.length && i < MAX_CANDIDATES_PER_FEED; i++) {
           const item = items[i];
-          const titleMatch = item.match(/<title>(.*?)<\/title>/);
-          const linkMatch = item.match(/<link>(.*?)<\/link>/);
-          const descMatch = item.match(/<description>([\s\S]*?)<\/description>/);
-          const encodedMatch = item.match(/<(?:content:encoded|encoded)>([\s\S]*?)<\/(?:content:encoded|encoded)>/i);
-          const dateMatch = item.match(/<pubDate>(.*?)<\/pubDate>/);
-
-          if (titleMatch && linkMatch) {
-            const title = clean(titleMatch[1]);
-            const link = clean(linkMatch[1]);
-            const description = encodedMatch ? clean(encodedMatch[1]) : (descMatch ? clean(descMatch[1]) : "");
-            const pubDateStr = dateMatch ? clean(dateMatch[1]) : new Date().toISOString();
-            const pubDate = new Date(pubDateStr);
-
-            if (pubDate < twoDaysAgo) continue;
-            if (!link || !title) continue;
-
-const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(link).first();
-            const recentExisting = await env.DB.prepare(
-              "SELECT title, content FROM news WHERE section = ? AND published_at >= ? AND processed = 1 ORDER BY published_at DESC LIMIT 250"
-            ).bind(section, new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()).all();
-            const duplicate = !!exactExisting || isSameStory(title, description || title, recentExisting.results || []);
-
-            if (!duplicate) {
-              let sourceText = description;
-              // Короткий RSS-анонс дополняем текстом непосредственно со страницы первоисточника.
-              if (sourceText.length < 1200) {
-                const articleText = await fetchFullArticleText(link);
-                if (articleText.length > sourceText.length) sourceText = articleText;
-              }
-
-              const hasUsableSourceText = isSubstantiveSourceText(title, sourceText);
-              const insertResult = await env.DB.prepare(
-                "INSERT INTO news (title, content, raw_title, raw_content, source_url, source_name, category, section, published_at, processed, editorial_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)"
-              ).bind(title, sourceText || title, title, sourceText, link, feed.source, feed.cat, section, pubDate.toISOString(), hasUsableSourceText ? "pending" : "review").run();
-
-              const newId = insertResult.meta.last_row_id;
-
-              if (!hasUsableSourceText) {
-                filtered++;
-                console.log("Sent to review: insufficient source text", newId, link);
-              } else if (env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY !== "") {
-                const aiResult = await rewriteWithAI(title, sourceText, env.DEEPSEEK_API_KEY, section === "afisha" ? "afisha" : "news");
-                const finalSection = aiResult.success ? resolveNewsSection(aiResult.section, title, sourceText, feed.source) : "review";
-                if (aiResult.success && aiResult.publish && finalSection !== "review") {
-                  await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
-                    .bind(aiResult.title, aiResult.text, aiResult.category, finalSection, newId).run();
-                } else if (aiResult.success) {
-                  await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0, section = 'review' WHERE id = ?").bind(newId).run();
-                } else {
-                  aiErrors++;
-                  console.error("AI Error:", aiResult.error);
-                }
-              }
-              added++;
-            }
+          const titleMatch = item.match(/<title>(.*?)<\\/title>/);
+          const linkMatch = item.match(/<link>(.*?)<\\/link>/);
+          const descMatch = item.match(/<description>([\\s\\S]*?)<\\/description>/);
+          const encodedMatch = item.match(/<(?:content:encoded|encoded)>([\\s\\S]*?)<\\/(?:content:encoded|encoded)>/i);
+          const dateMatch = item.match(/<pubDate>(.*?)<\\/pubDate>/);
+          if (!titleMatch || !linkMatch) continue;
+          const title = clean(titleMatch[1]);
+          const link = clean(linkMatch[1]);
+          const description = encodedMatch ? clean(encodedMatch[1]) : (descMatch ? clean(descMatch[1]) : "");
+          const pubDateStr = dateMatch ? clean(dateMatch[1]) : new Date().toISOString();
+          const pubDate = new Date(pubDateStr);
+          if (!Number.isFinite(pubDate.getTime()) || pubDate < twoDaysAgo || !link || !title) continue;
+          const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(link).first();
+          if (exactExisting) { duplicates++; continue; }
+          const recentExisting = await env.DB.prepare(
+            "SELECT title, content FROM news WHERE section = ? AND published_at >= ? AND processed = 1 ORDER BY published_at DESC LIMIT 250"
+          ).bind(section, new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()).all();
+          if (isSameStory(title, description || title, recentExisting.results || [])) { duplicates++; continue; }
+          let sourceText = description;
+          if (sourceText.length < 1200) {
+            const articleText = await fetchFullArticleText(link);
+            if (articleText.length > sourceText.length) sourceText = articleText;
           }
+          if (!isSubstantiveSourceText(title, sourceText)) { filtered++; continue; }
+
+          if (section === "bantiki") {
+            if (!env.DEEPSEEK_API_KEY) { aiErrors++; continue; }
+            const aiResult = await rewriteWithAI(title, sourceText, env.DEEPSEEK_API_KEY, "news");
+            if (!aiResult.success) { aiErrors++; console.error("Bantiki scoring error:", aiResult.error); continue; }
+            const finalSection = resolveNewsSection(aiResult.section, title, sourceText, feed.source);
+            const score = Number(aiResult.interest_score);
+            if (finalSection !== "bantiki" || !aiResult.publish || !Number.isFinite(score) || score < 55) {
+              lowScore++;
+              continue;
+            }
+            await env.DB.prepare(
+              "INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status,interest_score,interest_breakdown,score_version) VALUES (?,?,?,?,?,?,?,'bantiki',?,1,'published',?,?,?)"
+            ).bind(aiResult.title, aiResult.text, title, sourceText, link, feed.source, aiResult.category, pubDate.toISOString(), score, JSON.stringify(aiResult.interest_breakdown || {}), "bantiki-v1").run();
+            added++;
+            continue;
+          }
+
+          const insertResult = await env.DB.prepare(
+            "INSERT INTO news (title, content, raw_title, raw_content, source_url, source_name, category, section, published_at, processed, editorial_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'pending')"
+          ).bind(title, sourceText || title, title, sourceText, link, feed.source, feed.cat, section, pubDate.toISOString()).run();
+          const newId = insertResult.meta.last_row_id;
+          if (env.DEEPSEEK_API_KEY) {
+            const aiResult = await rewriteWithAI(title, sourceText, env.DEEPSEEK_API_KEY, section === "afisha" ? "afisha" : "news");
+            const finalSection = aiResult.success ? resolveNewsSection(aiResult.section, title, sourceText, feed.source) : "review";
+            if (aiResult.success && aiResult.publish && finalSection !== "review") {
+              await env.DB.prepare("UPDATE news SET title = ?, content = ?, category = ?, section = ?, processed = 1, editorial_status = 'published' WHERE id = ?")
+                .bind(aiResult.title, aiResult.text, aiResult.category, finalSection, newId).run();
+            } else if (aiResult.success) {
+              await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0, section = 'review' WHERE id = ?").bind(newId).run();
+            } else {
+              aiErrors++;
+              console.error("AI Error:", aiResult.error);
+            }
+          } else {
+            await env.DB.prepare("UPDATE news SET editorial_status = 'review', section = 'review' WHERE id = ?").bind(newId).run();
+          }
+          added++;
         }
-        messages.push({ feed: feed.source, section, added, filtered, aiErrors, total: items.length });
+        messages.push({ feed: feed.source, section, added, filtered, below_55_or_wrong_section: lowScore, duplicates, aiErrors, candidates_checked: Math.min(items.length, MAX_CANDIDATES_PER_FEED), feed_items: items.length });
       } catch (error: any) {
         messages.push({ feed: feed.source, section, error: error.message });
       }
