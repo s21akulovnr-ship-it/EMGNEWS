@@ -233,33 +233,6 @@ export default {
       }
     }
 
-    if (url.pathname === '/api/reset-bantiki') {
-      try {
-        if (url.searchParams.get('confirm') !== 'DELETE_BANTIKI_2026') {
-          return new Response(JSON.stringify({ success: false, error: "Confirmation required" }), {
-            status: 400, headers: { "Content-Type": "application/json" }
-          });
-        }
-        await ensureSchema(env);
-        const deleted = await env.DB.prepare(
-          "DELETE FROM news WHERE section = 'bantiki' OR source_name IN ('ScienceDaily', 'NASA', 'Quanta', 'Gorilla Gazette', 'Atlas Obscura', 'Mental Floss')"
-        ).run();
-        await env.DB.prepare(
-          "INSERT INTO collection_state (key, value, updated_at) VALUES ('bantiki_feed_index', '0', CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = '0', updated_at = CURRENT_TIMESTAMP"
-        ).run();
-        return new Response(JSON.stringify({
-          success: true,
-          task: "reset_bantiki",
-          deleted_rows: deleted.meta.changes || 0,
-          next_feed: RSS_BANTIKI[0].source
-        }), { headers: { "Content-Type": "application/json" } });
-      } catch (e: any) {
-        return new Response(JSON.stringify({ success: false, error: e.message }), {
-          status: 500, headers: { "Content-Type": "application/json" }
-        });
-      }
-    }
-
     if (url.pathname === '/api/collect') {
       try {
         const results = await collectAndProcess(env);
