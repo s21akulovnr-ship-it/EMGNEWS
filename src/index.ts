@@ -5,7 +5,7 @@ export interface Env {
 }
 
 // Основные новостные ленты работают. Афиша временно отключена отдельно до проверки географии событий.
-const COLLECTION_PAUSED = true;
+const COLLECTION_PAUSED = false;
 const AFISHA_COLLECTION_PAUSED = true;
 
 const RSS_BANTIKI = [
@@ -375,8 +375,22 @@ export default {
   },
 
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    // Полная пауза: никакого сбора и фоновой обработки до повторного согласования.
-    return;
+    // Политика — каждые 15 минут; «Бантики» — раз в 2 часа.
+    ctx.waitUntil((async () => {
+      try {
+        if (event.cron === "*/15 * * * *") {
+          const result = await collectAllPoliticsSources(env);
+          console.log("Scheduled politics collection completed", JSON.stringify(result));
+        } else if (event.cron === "0 */2 * * *") {
+          const result = await collectAndProcess(env, "bantiki");
+          console.log("Scheduled bantiki collection completed", JSON.stringify(result));
+        } else {
+          console.log("Unknown cron trigger skipped:", event.cron);
+        }
+      } catch (error) {
+        console.error("Scheduled collection failed:", event.cron, error);
+      }
+    })());
   }
 };
 
