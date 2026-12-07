@@ -595,9 +595,26 @@ async function collectAllPoliticsSources(env: Env) {
   const resetAtMs = resetState?.value ? new Date(String(resetState.value)).getTime() : 0;
   const effectiveSince3h = Math.max(since3h, Number.isFinite(resetAtMs) ? resetAtMs : 0);
   const cleanXml = (v: string) => String(v || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const trackDate = (stat: any, dateMs: number) => {
+    stat.dates_parsed++;
+    if (stat.newest_published_ms === null || dateMs > stat.newest_published_ms) stat.newest_published_ms = dateMs;
+    if (stat.oldest_published_ms === null || dateMs < stat.oldest_published_ms) stat.oldest_published_ms = dateMs;
+    if (dateMs > now + 60 * 60 * 1000) stat.future_over_1h++;
+    else if (resetAtMs && dateMs < resetAtMs) stat.before_reset++;
+    else if (dateMs < since3h) stat.older_than_3h++;
+    else if (dateMs < since1h) stat.between_1h_and_3h++;
+    else stat.within_1h++;
+  };
+  const finishDateStats = (stat: any) => {
+    stat.newest_published_at = stat.newest_published_ms === null ? null : new Date(stat.newest_published_ms).toISOString();
+    stat.oldest_published_at = stat.oldest_published_ms === null ? null : new Date(stat.oldest_published_ms).toISOString();
+    stat.newest_age_minutes = stat.newest_published_ms === null ? null : Math.round((now - stat.newest_published_ms) / 60000);
+    delete stat.newest_published_ms;
+    delete stat.oldest_published_ms;
+  };
 
   for (const feed of RSS_POLITICS) {
-    const stat: any = { source: feed.source, feed_items: 0, candidates_loaded: 0, already_known: 0, error: null };
+    const stat: any = { source: feed.source, feed_items: 0, items_inspected: 0, dates_parsed: 0, date_missing: 0, date_invalid: 0, before_reset: 0, older_than_3h: 0, between_1h_and_3h: 0, within_1h: 0, future_over_1h: 0, newest_published_ms: null, oldest_published_ms: null, candidates_loaded: 0, already_known: 0, error: null };
     try {
       const response = await fetch(feed.url, { headers: { "User-Agent": "Mozilla/5.0" }, redirect: "follow" });
       if (!response.ok) throw new Error("RSS HTTP " + response.status);
@@ -605,6 +622,7 @@ async function collectAllPoliticsSources(env: Env) {
       const items = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
       stat.feed_items = items.length;
       for (const item of items.slice(0, 15)) {
+        stat.items_inspected++;
         const tm = item.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
         const lm = item.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i);
         const bm = item.match(/<(?:content:encoded|encoded|description)\b[^>]*>([\s\S]*?)<\/(?:content:encoded|encoded|description)>/i);
@@ -612,16 +630,21 @@ async function collectAllPoliticsSources(env: Env) {
         const title = tm ? cleanXml(tm[1]) : "";
         const articleUrl = lm ? cleanXml(lm[1]) : "";
         const body = bm ? cleanXml(bm[1]) : "";
-        const date = dm ? new Date(cleanXml(dm[1])) : new Date(0);
-        if (!title || !/^https?:\/\//i.test(articleUrl) || !Number.isFinite(date.getTime()) || date.getTime() < effectiveSince3h || date.getTime() > now + 60 * 60 * 1000 || title.length < 12) continue;
-        candidates.push({ title, url: articleUrl, source: feed.source, category: feed.cat, text: body.slice(0, 5000), publishedAt: date.toISOString(), publishedMs: date.getTime() });
+        if (!dm) { stat.date_missing++; continue; }
+        const date = new Date(cleanXml(dm[1]));
+        if (!Number.isFinite(date.getTime())) { stat.date_invalid++; continue; }
+        const publishedMs = date.getTime();
+        trackDate(stat, publishedMs);
+        if (!title || !/^https?:\/\//i.test(articleUrl) || publishedMs < effectiveSince3h || publishedMs > now + 60 * 60 * 1000 || title.length < 12) continue;
+        candidates.push({ title, url: articleUrl, source: feed.source, category: feed.cat, text: body.slice(0, 5000), publishedAt: date.toISOString(), publishedMs });
         stat.candidates_loaded++;
       }
     } catch (e: any) { stat.error = e.message; }
+    finishDateStats(stat);
     sources.push(stat);
   }
 
-  const rbcStat: any = { source: "РБК", links_found: 0, candidates_loaded: 0, error: null };
+  const rbcStat: any = { source: "РБК", links_found: 0, articles_inspected: 0, dates_parsed: 0, date_missing: 0, date_invalid: 0, before_reset: 0, older_than_3h: 0, between_1h_and_3h: 0, within_1h: 0, future_over_1h: 0, newest_published_ms: null, oldest_published_ms: null, candidates_loaded: 0, error: null };
   try {
     const listingUrl = "https://www.rbc.ru/rubric/politics";
     const response = await fetch(listingUrl, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "Accept": "text/html,application/xhtml+xml" }, redirect: "follow" });
@@ -641,25 +664,29 @@ async function collectAllPoliticsSources(env: Env) {
     rbcStat.links_found = found.length;
     const seen = new Set<string>();
     for (const item of found) {
-      if (rbcStat.candidates_loaded >= 15) break;
+      if (rbcStat.articles_inspected >= 15) break;
       let articleUrl = "";
       try { const p = new URL(item.url, base); articleUrl = p.origin + p.pathname; } catch (_) { continue; }
       if (seen.has(articleUrl)) continue;
       seen.add(articleUrl);
-      // Для РБК берём фактическую дату статьи из метаданных, а не время сканирования ленты.
       try {
+        rbcStat.articles_inspected++;
         const articleResponse = await fetch(articleUrl, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36" }, redirect: "follow" });
-        if (!articleResponse.ok) continue;
+        if (!articleResponse.ok) { rbcStat.article_http_errors = (rbcStat.article_http_errors || 0) + 1; continue; }
         const html = await articleResponse.text();
         const dateMatch = html.match(/(?:property=["']article:published_time["']|name=["']datePublished["']|itemprop=["']datePublished["'])[^>]*content=["']([^"']+)["']/i) || html.match(/"datePublished"\s*:\s*"([^"]+)"/i);
-        if (!dateMatch) continue;
+        if (!dateMatch) { rbcStat.date_missing++; continue; }
         const published = new Date(dateMatch[1]);
-        if (!Number.isFinite(published.getTime()) || published.getTime() < effectiveSince3h || published.getTime() > now + 60 * 60 * 1000) continue;
-        candidates.push({ title: item.title, url: articleUrl, source: "РБК", category: "Политика", text: "", publishedAt: published.toISOString(), publishedMs: published.getTime() });
+        if (!Number.isFinite(published.getTime())) { rbcStat.date_invalid++; continue; }
+        const publishedMs = published.getTime();
+        trackDate(rbcStat, publishedMs);
+        if (publishedMs < effectiveSince3h || publishedMs > now + 60 * 60 * 1000) continue;
+        candidates.push({ title: item.title, url: articleUrl, source: "РБК", category: "Политика", text: "", publishedAt: published.toISOString(), publishedMs });
         rbcStat.candidates_loaded++;
-      } catch (_) { continue; }
+      } catch (_) { rbcStat.article_errors = (rbcStat.article_errors || 0) + 1; }
     }
   } catch (e: any) { rbcStat.error = e.message; }
+  finishDateStats(rbcStat);
   sources.push(rbcStat);
 
   // Основное окно — 1 час. Если в нём меньше 15 кандидатов,
