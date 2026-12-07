@@ -1434,7 +1434,7 @@ async function collectAndProcess(env: Env, target: "bantiki" | "politics" = "ban
         const MAX_CANDIDATES_PER_FEED = 10;
         const MAX_NEW_CANDIDATES_PER_FEED = 4;
         const candidateItems = items.slice(0, MAX_CANDIDATES_PER_FEED).map((item) => {
-          const linkMatch = item.match(/<link>(.*?)<\\/link>/);
+          const linkMatch = item.match(/<link>(.*?)<\/link>/);
           return linkMatch ? clean(linkMatch[1]) : "";
         }).filter(Boolean);
         const existingUrls = new Set<string>();
