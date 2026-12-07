@@ -175,7 +175,7 @@ export default {
         const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
         if (section === "all") return new Response(JSON.stringify({ error: "Раздел «Все новости» отключён" }), { status: 404, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
         const query = section === 'bantiki'
-          ? "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL AND interest_score >= 55 ORDER BY interest_score DESC, published_at DESC, id DESC LIMIT ? OFFSET ?"
+          ? "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL AND interest_score >= 55 ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
           : "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?";
         const statement = env.DB.prepare(query);
         const { results } = await statement.bind(section, limit, offset).all();
