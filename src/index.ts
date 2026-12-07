@@ -508,11 +508,22 @@ async function collectRbcPolitics(env: Env) {
   if (!response.ok) throw new Error("РБК listing HTTP " + response.status);
   const found: Array<{ url: string; title: string }> = [];
   let current: { url: string; title: string } | null = null;
+  const listingBase = new URL(listingUrl);
   await new HTMLRewriter().on("a[href]", {
     element(element: any) {
-      current = { url: element.getAttribute("href") || "", title: "" };
+      const href = element.getAttribute("href") || "";
+      try {
+        const candidate = new URL(href, listingBase);
+        // Берём только ссылки на материалы внутри политических/международных рубрик РБК.
+        // Навигация, меню, рекламные и внешние ссылки отсекаются прямо при разборе страницы.
+        if (candidate.hostname !== "www.rbc.ru" || !/^\/(politics|world)\//.test(candidate.pathname)) return;
+      } catch (_) { return; }
+      current = { url: href, title: "" };
       element.onEndTag(() => {
-        if (current) found.push({ url: current.url, title: current.title });
+        if (current) {
+          const title = current.title.replace(/\\s+/g, " ").trim();
+          if (title.length >= 18) found.push({ url: current.url, title });
+        }
         current = null;
       });
     },
@@ -550,7 +561,8 @@ async function collectRbcPolitics(env: Env) {
     if (exists) { skipped++; reasons.already_in_db++; continue; }
 
     attempts++;
-    const sourceText = await fetchFullArticleText(articleUrl);
+    const article = await fetchRbcArticle(articleUrl);
+    const sourceText = article.text;
     if (!isSubstantiveSourceText(title, sourceText)) {
       skipped++;
       reasons.insufficient_text++;
@@ -582,7 +594,7 @@ async function collectRbcPolitics(env: Env) {
 
     await env.DB.prepare(
       "INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'politics',?,1,'published')"
-    ).bind(ai.title, ai.text, title, sourceText, articleUrl, "РБК", ai.category, new Date().toISOString()).run();
+    ).bind(ai.title, ai.text, title, sourceText, articleUrl, "РБК", ai.category, article.publishedAt || new Date().toISOString()).run();
     added++;
   }
 
@@ -597,6 +609,85 @@ async function collectRbcPolitics(env: Env) {
     aiErrors,
     reasons
   };
+}
+
+// Извлекаем текст и исходную дату публикации статьи РБК одним запросом.
+async function fetchRbcArticle(articleUrl: string): Promise<{ text: string; publishedAt: string | null }> {
+  try {
+    const response = await fetch(articleUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml"
+      },
+      redirect: "follow"
+    });
+    if (!response.ok) return { text: "", publishedAt: null };
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) return { text: "", publishedAt: null };
+    const html = await response.text();
+
+    const dateCandidates: string[] = [];
+    const metaTags = html.match(/<meta\\b[^>]*>/gi) || [];
+    for (const tag of metaTags) {
+      const property = tag.match(/(?:property|name)=["']([^"']+)["']/i)?.[1]?.toLowerCase() || "";
+      const content = tag.match(/content=["']([^"']+)["']/i)?.[1] || "";
+      if (content && ["article:published_time", "datepublished", "date"].includes(property)) dateCandidates.push(content);
+    }
+    const jsonDates = html.match(/"datePublished"\\s*:\\s*"([^"]+)"/gi) || [];
+    for (const match of jsonDates) {
+      const value = match.match(/"datePublished"\\s*:\\s*"([^"]+)"/i)?.[1];
+      if (value) dateCandidates.push(value);
+    }
+    const timeTags = html.match(/<time\\b[^>]*>/gi) || [];
+    for (const tag of timeTags) {
+      const value = tag.match(/datetime=["']([^"']+)["']/i)?.[1];
+      if (value) dateCandidates.push(value);
+    }
+    let publishedAt: string | null = null;
+    for (const candidate of dateCandidates) {
+      const parsed = new Date(candidate);
+      if (Number.isFinite(parsed.getTime()) && parsed.getUTCFullYear() >= 2000 && parsed.getTime() <= Date.now() + 24 * 60 * 60 * 1000) {
+        publishedAt = parsed.toISOString();
+        break;
+      }
+    }
+
+    const extract = async (selector: string): Promise<string> => {
+      let captured = false;
+      let depth = 0;
+      let value = "";
+      const handler = {
+        element(element: any) {
+          captured = true;
+          depth++;
+          element.onEndTag(() => {
+            depth--;
+            if (depth <= 0) captured = false;
+          });
+        },
+        text(chunk: any) {
+          if (captured) value += chunk.text;
+        }
+      };
+      await new HTMLRewriter()
+        .on(selector, handler)
+        .on("script, style, noscript, nav, footer, header, aside, form, svg, button", {
+          element(element: any) { element.remove(); }
+        })
+        .transform(new Response(html))
+        .text();
+      return value.replace(/\\s+/g, " ").trim();
+    };
+
+    let articleText = await extract("article");
+    if (articleText.length < 200) articleText = await extract("main");
+    if (articleText.length < 200) articleText = await extract("[itemprop='articleBody']");
+    if (articleText.length < 200) articleText = await extract("body");
+    return { text: articleText.length >= 100 ? articleText.slice(0, 14000) : "", publishedAt };
+  } catch (error) {
+    console.error("RBC article extraction failed:", articleUrl, error);
+    return { text: "", publishedAt: null };
+  }
 }
 
 // Получаем текст самой статьи со страницы источника, если RSS содержит только короткий анонс.
