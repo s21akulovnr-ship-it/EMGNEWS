@@ -532,7 +532,7 @@ async function collectAllPoliticsSources(env: Env) {
         const title=tm?cleanXml(tm[1]):"", articleUrl=lm?cleanXml(lm[1]):"", body=bm?cleanXml(bm[1]):"";
         const date=dm?new Date(cleanXml(dm[1])):new Date();
         if(!title||!/^https?:\/\//i.test(articleUrl)||!Number.isFinite(date.getTime())||date.getTime()<since)continue;
-        if(!isSubstantiveSourceText(title,body))continue;
+        if(title.length<12)continue;
         candidates.push({title,url:articleUrl,source:feed.source,category:feed.cat,text:body.slice(0,5000),publishedAt:date.toISOString()});
         stat.candidates_loaded++;
       }
