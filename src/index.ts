@@ -27,7 +27,8 @@ const RSS_POLITICS = [
   { url: "http://tass.ru/rss/v2.xml", source: "ТАСС", cat: "Политика" },
   { url: "https://ria.ru/export/rss2/archive/index.xml", source: "РИА Новости", cat: "Политика" },
   { url: "https://lenta.ru/rss/news", source: "Лента.ру", cat: "Политика" },
-  { url: "https://www.interfax.ru/rss.asp", source: "Интерфакс", cat: "Политика" }
+  { url: "https://www.interfax.ru/rss.asp", source: "Интерфакс", cat: "Политика" },
+  { url: "https://iz.ru/xml/rss/all.xml", source: "Известия", cat: "Политика" }
 ];
 
 const POLITICS_MUST_HAVE = [
