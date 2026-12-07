@@ -896,6 +896,9 @@ async function collectAllPoliticsSources(env: Env) {
   }
   if (publicationStatements.length) await env.DB.batch(publicationStatements);
 
+  // Дополнительная уборка уже опубликованных политических дублей после каждого сбора.
+  const politicsDeduplication = await deduplicatePoliticsNews(env);
+
   const pending = await env.DB.prepare("SELECT COUNT(*) AS count FROM politics_queue WHERE status='pending' AND attempts<3").first() as any;
   const failed = await env.DB.prepare("SELECT COUNT(*) AS count FROM politics_queue WHERE status='failed'").first() as any;
   const rankedPending = await env.DB.prepare("SELECT COUNT(*) AS count FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NOT NULL").first() as any;
@@ -909,7 +912,7 @@ async function collectAllPoliticsSources(env: Env) {
     duplicates: { exact_source_url: exactDuplicates, same_story: storyDuplicates },
     ranking: { scored_this_run: scoredThisRun, scoring_batch_limit: SCORE_BATCH_LIMIT, ranked_pending: Number(rankedPending?.count || 0), unscored_pending: remainingUnscored, publication_paused: publicationPaused, scoring_error: scoringError, scoring_details: scoringDetails },
     queue: { newly_queued: queued, already_queued: alreadyQueued, processed_this_run: (batch.results || []).length, pending: Number(pending?.count || 0), failed: Number(failed?.count || 0), batch_limit: 5, processing_order: "priority_score_desc_then_published_at_desc" },
-    published, rejected, aiErrors, articleFetchErrors, by_source: bySource, error_details: errorDetails
+    published, rejected, aiErrors, articleFetchErrors, politics_deduplication: politicsDeduplication, by_source: bySource, error_details: errorDetails
   };
 }
 
@@ -1219,6 +1222,33 @@ function isSamePoliticsStory(title: string, sourceText: string, existing: any[])
     if (titleCommon >= 2 && titleContainment >= 0.85 && bodyContainment >= 0.58) return true;
   }
   return false;
+}
+
+// Скрывает повторные политические публикации, сохраняя исходную запись в базе.
+async function deduplicatePoliticsNews(env: Env) {
+  const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+  const result = await env.DB.prepare("SELECT id,title,content,published_at FROM news WHERE section='politics' AND processed=1 AND duplicate_of IS NULL AND published_at>=? ORDER BY published_at DESC,id DESC LIMIT 500").bind(since).all();
+  const rows: any[] = result.results || [];
+  const kept: any[] = [];
+  const updates: any[] = [];
+  for (const row of rows) {
+    let duplicateOf: number | null = null;
+    for (const candidate of kept) {
+      const diff = Math.abs(new Date(candidate.published_at).getTime() - new Date(row.published_at).getTime());
+      if (!Number.isFinite(diff) || diff > 36 * 60 * 60 * 1000) continue;
+      if (isSamePoliticsStory(String(row.title || ""), String(row.content || ""), [candidate])) {
+        duplicateOf = Number(candidate.id);
+        break;
+      }
+    }
+    if (duplicateOf !== null) {
+      updates.push(env.DB.prepare("UPDATE news SET duplicate_of=? WHERE id=? AND duplicate_of IS NULL").bind(duplicateOf, row.id));
+    } else {
+      kept.push(row);
+    }
+  }
+  if (updates.length) await env.DB.batch(updates);
+  return { scanned: rows.length, hidden_duplicates: updates.length };
 }
 
 // Мягкая очистка: дубликаты не удаляются физически, а связываются с основной записью.
