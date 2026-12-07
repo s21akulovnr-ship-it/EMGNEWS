@@ -308,8 +308,21 @@ export default {
 
     if (url.pathname === '/api/collect') {
       try {
-        const results = await collectAndProcess(env, "politics");
-        return new Response(JSON.stringify({ success: true, task: "politics_only", results }), {
+        // Один ручной запуск: по одной очередной RSS-ленте «Бантиков» и политики,
+        // плюс отдельный сборщик РБК. Индексы каждого направления независимы.
+        const bantiki = await collectAndProcess(env, "bantiki");
+        const politics = await collectAndProcess(env, "politics");
+        let rbc: any;
+        try {
+          rbc = await collectRbcPolitics(env);
+        } catch (error: any) {
+          rbc = { source: "РБК", error: error.message };
+        }
+        return new Response(JSON.stringify({
+          success: true,
+          task: "combined_news_collection",
+          results: { bantiki, politics, rbc }
+        }), {
           headers: { "Content-Type": "application/json" }
         });
       } catch (e: any) {
