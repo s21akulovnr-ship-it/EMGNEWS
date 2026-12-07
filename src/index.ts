@@ -382,9 +382,10 @@ export default {
 
     if (url.pathname === '/api/collect') {
       try {
-        // Один запуск: «Бантики» отдельно, политика сразу со всех источников.
-        const bantiki = await collectAndProcess(env, "bantiki");
+        // Сначала политика со всех источников, затем отдельный сбор «Бантиков».
+        // Политика получает приоритет по subrequests в рамках комбинированного ручного запуска.
         const politics = await collectAllPoliticsSources(env);
+        const bantiki = await collectAndProcess(env, "bantiki");
         return new Response(JSON.stringify({
           success: true,
           task: "combined_news_collection",
