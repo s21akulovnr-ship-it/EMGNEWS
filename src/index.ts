@@ -126,7 +126,7 @@ function isSubstantiveSourceText(title: string, sourceText: string): boolean {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/init') {
@@ -385,7 +385,10 @@ export default {
         await ensureSchema(env);
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_revision_preview (news_id INTEGER PRIMARY KEY, source_url TEXT NOT NULL, original_title TEXT NOT NULL, original_content TEXT NOT NULL, new_title TEXT NOT NULL, new_content TEXT NOT NULL, source_text TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
         const afterId = Math.max(0, Number.parseInt(url.searchParams.get("after_id") || "0", 10) || 0);
-        const limit = Math.min(3, Math.max(1, Number.parseInt(url.searchParams.get("limit") || "3", 10) || 3));
+        const runAll = url.searchParams.get("all") === "1";
+        // Один Worker-вызов обрабатывает максимум три записи; all=1 автоматически
+        // запускает следующие небольшие партии в фоне, не превышая лимит одного вызова.
+        const limit = runAll ? 3 : Math.min(3, Math.max(1, Number.parseInt(url.searchParams.get("limit") || "3", 10) || 3));
         const apply = url.searchParams.get("apply") === "1";
         if (apply && url.searchParams.get("confirm") !== "REVIEW-PUBLISHED-POLITICS") {
           return new Response(JSON.stringify({
@@ -466,14 +469,23 @@ export default {
           }
         }
 
+        const finished = rows.length < limit;
+        let nextBatchScheduled = false;
+        if (runAll && !finished) {
+          const nextUrl = new URL(request.url);
+          nextUrl.searchParams.set("after_id", String(lastProcessedId));
+          ctx.waitUntil(fetch(nextUrl.toString()).catch(() => undefined));
+          nextBatchScheduled = true;
+        }
         return new Response(JSON.stringify({
           success: true,
           task: "review_published_politics",
-          mode: apply ? "applied_staged_preview" : "preview_and_stage",
+          mode: apply ? "applied_staged_preview" : (runAll ? "preview_all_background" : "preview_and_stage"),
           batch_limit: limit,
           after_id: afterId,
           next_after_id: rows.length ? lastProcessedId : null,
-          finished: rows.length < limit,
+          finished,
+          next_batch_scheduled: nextBatchScheduled,
           selected: rows.length,
           approved,
           updated,
