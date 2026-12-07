@@ -384,12 +384,28 @@ export default {
       try {
         await ensureSchema(env);
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_revision_preview (news_id INTEGER PRIMARY KEY, source_url TEXT NOT NULL, original_title TEXT NOT NULL, original_content TEXT NOT NULL, new_title TEXT NOT NULL, new_content TEXT NOT NULL, source_text TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_revision_job (id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL, status TEXT NOT NULL, cursor INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+        if (url.searchParams.get("status") === "1") {
+          const job = await env.DB.prepare("SELECT mode,status,cursor,updated_at FROM politics_revision_job WHERE id=1").first();
+          const staged = await env.DB.prepare("SELECT COUNT(*) AS total FROM politics_revision_preview").first() as any;
+          return new Response(JSON.stringify({ success: true, task: "review_published_politics_status", job: job || null, staged_ready: Number(staged?.total || 0) }), { headers: { "Content-Type": "application/json" } });
+        }
         const afterId = Math.max(0, Number.parseInt(url.searchParams.get("after_id") || "0", 10) || 0);
         const runAll = url.searchParams.get("all") === "1";
         // Один Worker-вызов обрабатывает максимум три записи; all=1 автоматически
         // запускает следующие небольшие партии в фоне, не превышая лимит одного вызова.
         const limit = runAll ? 3 : Math.min(3, Math.max(1, Number.parseInt(url.searchParams.get("limit") || "3", 10) || 3));
         const apply = url.searchParams.get("apply") === "1";
+        if (runAll && afterId === 0 && !apply) {
+          await env.DB.prepare("INSERT INTO politics_revision_job (id,mode,status,cursor,updated_at) VALUES (1,'preview','running',0,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET mode='preview',status='running',cursor=0,updated_at=CURRENT_TIMESTAMP").run();
+        }
+        if (runAll && afterId === 0 && apply) {
+          const job = await env.DB.prepare("SELECT mode,status FROM politics_revision_job WHERE id=1").first() as any;
+          if (!job || job.mode !== "preview" || job.status !== "completed") {
+            return new Response(JSON.stringify({ success: false, error: "Сначала дождитесь завершения полного предварительного просмотра. Статус: /api/review-published-politics?status=1" }), { status: 409, headers: { "Content-Type": "application/json" } });
+          }
+          await env.DB.prepare("UPDATE politics_revision_job SET mode='apply',status='running',cursor=0,updated_at=CURRENT_TIMESTAMP WHERE id=1").run();
+        }
         if (apply && url.searchParams.get("confirm") !== "REVIEW-PUBLISHED-POLITICS") {
           return new Response(JSON.stringify({
             success: false,
@@ -470,6 +486,9 @@ export default {
         }
 
         const finished = rows.length < limit;
+        if (runAll) {
+          await env.DB.prepare("UPDATE politics_revision_job SET cursor=?,status=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(lastProcessedId, finished ? "completed" : "running").run();
+        }
         let nextBatchScheduled = false;
         if (runAll && !finished) {
           const nextUrl = new URL(request.url);
