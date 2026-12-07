@@ -515,7 +515,7 @@ async function collectAllPoliticsSources(env: Env) {
   const now = Date.now();
   const since12h = now - 12 * 60 * 60 * 1000;
   const since24h = now - 24 * 60 * 60 * 1000;
-  const cleanXml = (v: string) => String(v || "").replace(/<!\\[CDATA\\[|\\]\\]>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
+  const cleanXml = (v: string) => String(v || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
   for (const feed of RSS_POLITICS) {
     const stat: any = { source: feed.source, feed_items: 0, candidates_loaded: 0, already_known: 0, error: null };
@@ -533,8 +533,8 @@ async function collectAllPoliticsSources(env: Env) {
         const title = tm ? cleanXml(tm[1]) : "";
         const articleUrl = lm ? cleanXml(lm[1]) : "";
         const body = bm ? cleanXml(bm[1]) : "";
-        const date = dm ? new Date(cleanXml(dm[1])) : new Date();
-        if (!title || !/^https?:\/\//i.test(articleUrl) || !Number.isFinite(date.getTime()) || date.getTime() < since || title.length < 12) continue;
+        const date = dm ? new Date(cleanXml(dm[1])) : new Date(0);
+        if (!title || !/^https?:\/\//i.test(articleUrl) || !Number.isFinite(date.getTime()) || date.getTime() < since24h || date.getTime() > now + 60 * 60 * 1000 || title.length < 12) continue;
         candidates.push({ title, url: articleUrl, source: feed.source, category: feed.cat, text: body.slice(0, 5000), publishedAt: date.toISOString(), publishedMs: date.getTime() });
         stat.candidates_loaded++;
       }
