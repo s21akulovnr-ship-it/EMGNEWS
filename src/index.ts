@@ -408,13 +408,13 @@ export default {
   },
 
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    // Политика — каждые 15 минут; «Бантики» — раз в 2 часа.
+    // Политика — каждые 15 минут; «Бантики» — каждые 30 минут, по одной ленте за запуск.
     ctx.waitUntil((async () => {
       try {
         if (event.cron === "*/15 * * * *") {
           const result = await collectAllPoliticsSources(env);
           console.log("Scheduled politics collection completed", JSON.stringify(result));
-        } else if (event.cron === "0 */2 * * *") {
+        } else if (event.cron === "*/30 * * * *") {
           const result = await collectAndProcess(env, "bantiki");
           console.log("Scheduled bantiki collection completed", JSON.stringify(result));
         } else {
@@ -1429,7 +1429,28 @@ async function collectAndProcess(env: Env, target: "bantiki" | "politics" = "ban
         const text = await response.text();
         const items = text.match(/<item>[\s\S]*?<\/item>/g) || [];
         let added = 0, filtered = 0, aiErrors = 0, lowScore = 0, duplicates = 0;
+        // Сканируем до 10 заголовков, но полностью обрабатываем не более 4 новых кандидатов за запуск.
+        // Это ограничивает внешние fetch/AI-запросы и сохраняет запас по subrequests.
         const MAX_CANDIDATES_PER_FEED = 10;
+        const MAX_NEW_CANDIDATES_PER_FEED = 4;
+        const candidateItems = items.slice(0, MAX_CANDIDATES_PER_FEED).map((item) => {
+          const linkMatch = item.match(/<link>(.*?)<\\/link>/);
+          return linkMatch ? clean(linkMatch[1]) : "";
+        }).filter(Boolean);
+        const existingUrls = new Set<string>();
+        if (candidateItems.length) {
+          const placeholders = candidateItems.map(() => "?").join(",");
+          const existing = await env.DB.prepare(
+            `SELECT source_url FROM news WHERE source_url IN (${placeholders})`
+          ).bind(...candidateItems).all();
+          for (const row of (existing.results || []) as any[]) existingUrls.add(String(row.source_url));
+        }
+        const recentExisting = await env.DB.prepare(
+          "SELECT title, content FROM news WHERE section = ? AND published_at >= ? AND processed = 1 ORDER BY published_at DESC LIMIT 250"
+        ).bind(section, new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()).all();
+        const seenLinks = new Set<string>();
+        let processedCandidates = 0;
+        const insertStatements: any[] = [];
         for (let i = 0; i < items.length && i < MAX_CANDIDATES_PER_FEED; i++) {
           const item = items[i];
           const titleMatch = item.match(/<title>(.*?)<\/title>/);
@@ -1444,12 +1465,11 @@ async function collectAndProcess(env: Env, target: "bantiki" | "politics" = "ban
           const pubDateStr = dateMatch ? clean(dateMatch[1]) : new Date().toISOString();
           const pubDate = new Date(pubDateStr);
           if (!Number.isFinite(pubDate.getTime()) || pubDate < twoDaysAgo || !link || !title) continue;
-          const exactExisting = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(link).first();
-          if (exactExisting) { duplicates++; continue; }
-          const recentExisting = await env.DB.prepare(
-            "SELECT title, content FROM news WHERE section = ? AND published_at >= ? AND processed = 1 ORDER BY published_at DESC LIMIT 250"
-          ).bind(section, new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()).all();
+          if (existingUrls.has(link) || seenLinks.has(link)) { duplicates++; continue; }
+          seenLinks.add(link);
           if (isSameStory(title, description || title, recentExisting.results || [])) { duplicates++; continue; }
+          if (processedCandidates >= MAX_NEW_CANDIDATES_PER_FEED) continue;
+          processedCandidates++;
           let sourceText = description;
           if (sourceText.length < 1200) {
             const articleText = await fetchFullArticleText(link);
@@ -1467,9 +1487,9 @@ async function collectAndProcess(env: Env, target: "bantiki" | "politics" = "ban
               lowScore++;
               continue;
             }
-            await env.DB.prepare(
+            insertStatements.push(env.DB.prepare(
               "INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status,interest_score,interest_breakdown,score_version) VALUES (?,?,?,?,?,?,?,'bantiki',?,1,'published',?,?,?)"
-            ).bind(aiResult.title, aiResult.text, title, sourceText, link, feed.source, aiResult.category, pubDate.toISOString(), score, JSON.stringify(aiResult.interest_breakdown || {}), "bantiki-v1").run();
+            ).bind(aiResult.title, aiResult.text, title, sourceText, link, feed.source, aiResult.category, pubDate.toISOString(), score, JSON.stringify(aiResult.interest_breakdown || {}), "bantiki-v1"));
             added++;
             continue;
           }
@@ -1495,7 +1515,8 @@ async function collectAndProcess(env: Env, target: "bantiki" | "politics" = "ban
           }
           added++;
         }
-        messages.push({ feed: feed.source, section, added, filtered, below_55_or_wrong_section: lowScore, duplicates, aiErrors, candidates_checked: Math.min(items.length, MAX_CANDIDATES_PER_FEED), feed_items: items.length });
+        if (insertStatements.length) await env.DB.batch(insertStatements);
+        messages.push({ feed: feed.source, section, added, filtered, below_55_or_wrong_section: lowScore, duplicates, aiErrors, candidates_checked: Math.min(items.length, MAX_CANDIDATES_PER_FEED), candidates_processed: processedCandidates, max_new_candidates: MAX_NEW_CANDIDATES_PER_FEED, feed_items: items.length });
       } catch (error: any) {
         messages.push({ feed: feed.source, section, error: error.message });
       }
