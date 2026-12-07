@@ -446,9 +446,76 @@ async function ensureSchema(env: Env) {
   schemaReady = true;
 }
 
+// Независимая пост-проверка политического пересказа по ТЕЛУ статьи.
+// Каждое предложение и заголовок должны иметь дословную опору в исходном тексте.
+// Если проверка не может подтвердить материал, публикация блокируется.
+async function verifyPoliticalCopy(title: string, content: string, sourceText: string, apiKey: string): Promise<{ publish: boolean; title: string; content: string }> {
+  const prompt = [
+    "Ты — независимый фактчекер. Проверь готовый политический пересказ перед публикацией.",
+    "ЕДИНСТВЕННЫЙ ДОПУСТИМЫЙ ИСТОЧНИК ФАКТОВ — ТЕЛО оригинальной статьи, переданное ниже.",
+    "Заголовок источника и заголовок пересказа НЕ являются доказательствами. Не используй их как источник фактов.",
+    "Проверь заголовок пересказа и КАЖДОЕ предложение текста. Имена, должности, даты, цифры, причины, условия, последствия, оценки и позиции должны прямо подтверждаться телом статьи.",
+    "Удали неподтверждённые детали, выводы, догадки, обобщения и повторы. Не заменяй их фразами о том, что сведений нет. Запрещены формулировки «других подробностей не приводится», «в сообщении не уточняется», «неизвестно» и любые аналогичные редакторские комментарии.",
+    "Не добавляй новые факты при исправлении. Сохраняй только то, что прямо подтверждается телом статьи. Если после удаления неподтверждённых утверждений самостоятельная новость не получается, верни publish=false.",
+    "Для заголовка укажи title_evidence — дословную короткую цитату из тела статьи, подтверждающую его смысл.",
+    "Для КАЖДОГО предложения content верни отдельный элемент claims в исходном порядке: sentence — точное предложение из итогового content; evidence — дословная цитата из тела статьи, подтверждающая фактическое содержание именно этого предложения; supported — true только если всё предложение подтверждается цитатой. Не объединяй несколько предложений в одну проверку. Не используй заголовок источника как evidence.",
+    "Если хотя бы одно утверждение нельзя подтвердить, сначала удали или перепиши его, затем повторно проверь итоговый текст. Если подтверждение невозможно — publish=false.",
+    "Верни только JSON: {\"publish\":true,\"title\":\"...\",\"content\":\"...\",\"title_evidence\":\"дословная цитата\",\"claims\":[{\"sentence\":\"полное предложение\",\"evidence\":\"дословная цитата из тела\",\"supported\":true}]}",
+    "ТЕЛО ОРИГИНАЛЬНОЙ СТАТЬИ:\n" + sourceText,
+    "ЗАГОЛОВОК ПЕРЕСКАЗА (не источник фактов):\n" + title,
+    "ТЕКСТ ПЕРЕСКАЗА:\n" + content
+  ].join("\n\n");
+
+  const response = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
+    body: JSON.stringify({
+      model: "deepseek-flash",
+      thinking: { type: "disabled" },
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0,
+      max_tokens: 1100
+    })
+  });
+  if (!response.ok) throw new Error("Political fact-check HTTP " + response.status + ": " + (await response.text()).slice(0, 500));
+  const data: any = await response.json();
+  let output = String(data.choices?.[0]?.message?.content || "").trim();
+  output = output.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
+  const first = output.indexOf("{"), last = output.lastIndexOf("}");
+  if (first < 0 || last <= first) throw new Error("Political fact-check вернул некорректный JSON");
+  const checked = JSON.parse(output.slice(first, last + 1));
+  if (checked.publish !== true) return { publish: false, title, content };
+  const finalTitle = String(checked.title || "").trim();
+  const finalContent = String(checked.content || "").trim();
+  const titleEvidence = String(checked.title_evidence || "").trim();
+  const claims = Array.isArray(checked.claims) ? checked.claims : [];
+  if (!finalTitle || !finalContent || !titleEvidence || !claims.length) {
+    throw new Error("Political fact-check не вернул полный набор подтверждений");
+  }
+  const normalize = (value: string) => String(value || "").toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
+  const source = normalize(sourceText);
+  if (!source.includes(normalize(titleEvidence))) throw new Error("Political fact-check: цитата для заголовка отсутствует в теле статьи");
+  const sentences = finalContent.split(/(?<=[.!?])\s+(?=[А-ЯЁA-Z«"0-9])/u).map((x: string) => x.trim()).filter(Boolean);
+  if (claims.length !== sentences.length) throw new Error("Political fact-check: число проверок не совпадает с числом предложений");
+  for (let i = 0; i < sentences.length; i++) {
+    const claim = claims[i];
+    const sentence = String(claim?.sentence || "").trim();
+    const evidence = String(claim?.evidence || "").trim();
+    if (claim?.supported !== true || normalize(sentence) !== normalize(sentences[i]) || !evidence || !source.includes(normalize(evidence))) {
+      throw new Error("Political fact-check: предложение " + (i + 1) + " не прошло проверку по тексту оригинала");
+    }
+  }
+  if (/других подробност|иных подробност|не уточня(?:ется|ют)|неизвестно|подробност.{0,30}не привод/i.test(finalTitle + " " + finalContent)) {
+    throw new Error("Political fact-check: обнаружен запрещённый комментарий об отсутствии сведений");
+  }
+  const words = (finalContent.match(/[\p{L}\p{N}]+/gu) || []).length;
+  if (words > 100) throw new Error("Political fact-check: итоговый текст превышает 100 слов");
+  return { publish: true, title: finalTitle, content: finalContent };
+}
+
 async function rewriteWithAI(title: string, sourceText: string, apiKey: string, mode: "news" | "afisha" = "news"): Promise<{ success: boolean, title: string, text: string, category: string, section: string, publish: boolean, interest_score: number, interest_breakdown: Record<string, number>, error?: string }> {
   const prompt = mode === "afisha" ? `Ты — редактор городской афиши Москвы и Московской области.\nРаботай ИСКЛЮЧИТЕЛЬНО с текстом источника ниже. Не используй внешние знания, догадки и типичные сведения. Не придумывай даты, время, адреса, цены, имена, программу или организаторов.\nВ ленту допускаются ТОЛЬКО мероприятия, которые прямо проходят в Москве или Московской области. Для конкретного мероприятия место проведения должно быть явно указано в исходнике как Москва либо конкретный населённый пункт Московской области. Одного упоминания Москвы в статье недостаточно. Если город проведения неясен, мероприятие находится в другом регионе или географию нельзя подтвердить по тексту — верни publish=false.\nИз исходного материала подготовь ОДИН самостоятельный новостной сюжет об одном конкретном мероприятии. Если источник описывает подборку, выбери одно конкретное событие, о котором в тексте больше всего фактов; не объединяй разные события в одну новость.\nНапиши связный текст примерно на 7–8 строк (ориентир 90–130 слов), в стиле короткой редакционной новости, а не рекламного объявления или сухой карточки. Дай новостной заголовок. Объясни, что произойдёт и чем событие интересно, только если это прямо следует из источника. Даты, время, место и цену укажи только при наличии в источнике.\nЕсли невозможно составить содержательную новость об одном конкретном мероприятии в Москве или Московской области, верни publish=false.\nВерни ТОЛЬКО JSON: {"title":"заголовок","content":"текст новости","category":"Культура","section":"afisha","publish":true или false}.\nЗаголовок источника:\n${title}\nПолный текст источника:\n${sourceText}` : `Ты — строгий редактор новостного издания.
-РАБОТАЙ ТОЛЬКО С ТЕКСТОМ ИСХОДНОЙ НОВОСТИ НИЖЕ. Он является единственным источником фактов.
+РАБОТАЙ ТОЛЬКО С ТЕКСТОМ ИСХОДНОЙ НОВОСТИ НИЖЕ. Заголовок источника дан только для ориентации и НЕ является доказательством фактов. Любое утверждение пересказа должно подтверждаться именно телом статьи ниже. Он является единственным источником фактов.
 Запрещено использовать внешние знания, память, догадки, типичные детали, фоновые сведения и выводы, которых прямо нет в исходном тексте.
 Не добавляй имена, должности, даты, цифры, причины, последствия, оценки, прогнозы или реакции, отсутствующие в исходнике.
 Переведи иностранный текст на естественный русский, сохраняя точный смысл и степень достоверности. Все заявления и обвинения обязательно оставляй с атрибуцией.
@@ -564,7 +631,18 @@ ${sourceText}`;
     const breakdownTotal = Object.values(normalizedBreakdown).reduce((sum, value) => sum + value, 0);
     if (!Number.isInteger(interestScore) || interestScore < 0 || interestScore > 100 || breakdownTotal !== interestScore) throw new Error("AI вернул некорректную оценку интересности");
     if (section === "bantiki" && (normalizedBreakdown.originality > 25 || normalizedBreakdown.audience_interest > 20 || normalizedBreakdown.significance > 20 || normalizedBreakdown.surprise > 15 || normalizedBreakdown.novelty > 10 || normalizedBreakdown.source_quality > 10)) throw new Error("Оценка превышает максимум одного из критериев");
-    return { success: true, title: resultTitle, text: resultText, category, section, publish: parsed.publish === true, interest_score: interestScore, interest_breakdown: normalizedBreakdown };
+    let finalTitle = resultTitle;
+    let finalText = resultText;
+    let finalPublish = parsed.publish === true;
+    if (section === "politics" && finalPublish) {
+      const checked = await verifyPoliticalCopy(finalTitle, finalText, sourceText, apiKey);
+      finalPublish = checked.publish;
+      if (finalPublish) {
+        finalTitle = checked.title;
+        finalText = checked.content;
+      }
+    }
+    return { success: true, title: finalTitle, text: finalText, category, section, publish: finalPublish, interest_score: interestScore, interest_breakdown: normalizedBreakdown };
   } catch (e: any) {
     return { success: false, title, text: "", category: "", section: "", publish: false, error: e.message };
   }
