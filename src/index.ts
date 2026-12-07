@@ -747,8 +747,13 @@ async function collectAllPoliticsSources(env: Env) {
   // из рейтинга и публикации, чтобы очередь не обходила новое временное окно.
   await env.DB.prepare("UPDATE politics_queue SET status='expired',last_error='Старше допустимого окна публикации (24 часа)',updated_at=CURRENT_TIMESTAMP WHERE status='pending' AND published_at IS NOT NULL AND published_at < ?").bind(new Date(effectiveSince3h).toISOString()).run();
 
-  const existingResult = await env.DB.prepare("SELECT title,content FROM news WHERE section='politics' AND processed=1 AND duplicate_of IS NULL AND published_at>=? ORDER BY published_at DESC LIMIT 500").bind(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()).all();
+  const dedupSince = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+  const existingResult = await env.DB.prepare("SELECT title,content FROM news WHERE section='politics' AND processed=1 AND duplicate_of IS NULL AND published_at>=? ORDER BY published_at DESC LIMIT 500").bind(dedupSince).all();
   const existing = existingResult.results || [];
+  // Важно: проверяем не только опубликованные новости, но и все уже находящиеся в очереди истории.
+  // Иначе одинаковая новость с другого RSS, пришедшая в следующем Cron-запуске, попадёт в очередь повторно.
+  const queuedStoriesResult = await env.DB.prepare("SELECT raw_title AS title,raw_content AS content FROM politics_queue WHERE created_at>=? AND status IN ('pending','published','duplicate') ORDER BY id DESC LIMIT 1000").bind(dedupSince).all();
+  const knownStories = [...existing, ...(queuedStoriesResult.results || [])];
   const unique: any[] = [];
   let exactDuplicates = 0, storyDuplicates = 0, queued = 0, alreadyQueued = 0;
 
@@ -767,8 +772,8 @@ async function collectAllPoliticsSources(env: Env) {
   for (const c of candidates) {
     if (knownNewsUrls.has(c.url)) { exactDuplicates++; continue; }
     if (knownQueueUrls.has(c.url)) { alreadyQueued++; continue; }
-    if (isSameStory(c.title, c.text, existing)) { storyDuplicates++; continue; }
-    if (isSameStory(c.title, c.text, unique.map(x => ({ title: x.title, content: x.text })))) { storyDuplicates++; continue; }
+    if (isSamePoliticsStory(c.title, c.text, knownStories)) { storyDuplicates++; continue; }
+    if (isSamePoliticsStory(c.title, c.text, unique.map(x => ({ title: x.title, content: x.text })))) { storyDuplicates++; continue; }
     unique.push(c);
   }
 
@@ -875,7 +880,7 @@ async function collectAllPoliticsSources(env: Env) {
         publicationStatements.push(env.DB.prepare("UPDATE politics_queue SET status='rejected',last_error='AI отклонил материал или определил другой раздел',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(row.id));
         continue;
       }
-      if (isSameStory(ai.title, ai.text, [...existing, ...accepted])) {
+      if (isSamePoliticsStory(ai.title, ai.text, [...knownStories, ...accepted])) {
         storyDuplicates++;
         publicationStatements.push(env.DB.prepare("UPDATE politics_queue SET status='duplicate',last_error='Дубликат после редакторской обработки',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(row.id));
         continue;
@@ -1182,6 +1187,36 @@ function isSameStory(title: string, sourceText: string, existing: any[]): boolea
     const titleScore = diceSimilarity(title, oldTitle);
     const bodyScore = diceSimilarity(candidate, oldTitle + " " + oldContent);
     if (titleScore >= 0.78 || (titleScore >= 0.62 && bodyScore >= 0.52)) return true;
+  }
+  return false;
+}
+
+// Более строгая по смыслу, но менее зависимая от дословного совпадения проверка именно для политики.
+// Используем коэффициент включения токенов: заголовок-синоним может быть короче/длиннее,
+// а общий ключевой набор слов всё равно выявляет перепечатку. Одного совпавшего имени недостаточно.
+function isSamePoliticsStory(title: string, sourceText: string, existing: any[]): boolean {
+  const stop = new Set(["россия","россии","российский","российская","российские","рф","страна","страны","заявил","заявила","заявили","сообщил","сообщила","сообщили","рассказал","рассказала","стало","стали","будет","будут","может","могут","сегодня","вчера","завтра","новый","новая","новые","глава","министр","президент","власти","вопрос","решение","заявление","по","из","на","в","во","к","ко","с","со","о","об","от","до","для","при","что","как","это","его","ее","их","они","она","он","также","после","перед","the","and","for","with","that","this"]);
+  const tokens = (v: string) => normalizeForComparison(v).filter(x => !stop.has(x));
+  const titleTokens = new Set(tokens(title));
+  const fullTokens = new Set(tokens(title + " " + sourceText));
+  for (const row of existing) {
+    const oldTitle = String(row.title || row.raw_title || "");
+    const oldContent = String(row.content || row.raw_content || "");
+    const oldTitleTokens = new Set(tokens(oldTitle));
+    if (!titleTokens.size || !oldTitleTokens.size) continue;
+    let titleCommon = 0;
+    for (const token of titleTokens) if (oldTitleTokens.has(token)) titleCommon++;
+    const smallerTitleSize = Math.min(titleTokens.size, oldTitleTokens.size);
+    const titleContainment = titleCommon / smallerTitleSize;
+    const titleDice = (2 * titleCommon) / (titleTokens.size + oldTitleTokens.size);
+    const oldFullTokens = new Set(tokens(oldTitle + " " + oldContent));
+    let bodyCommon = 0;
+    for (const token of fullTokens) if (oldFullTokens.has(token)) bodyCommon++;
+    const smallerBodySize = Math.min(fullTokens.size, oldFullTokens.size);
+    const bodyContainment = smallerBodySize ? bodyCommon / smallerBodySize : 0;
+    // Не считаем общую фамилию или название страны достаточным признаком.
+    if (titleCommon >= 3 && (titleContainment >= 0.72 || titleDice >= 0.60)) return true;
+    if (titleCommon >= 2 && titleContainment >= 0.85 && bodyContainment >= 0.58) return true;
   }
   return false;
 }
