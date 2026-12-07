@@ -503,43 +503,46 @@ async function processAfishaPages(env: Env) {
   }
   return summary;
 }
-// Сначала собираем все политические источники, затем дедуплицируем общий пул,
-// и только после этого публикуем уникальные материалы, подтверждённые как политика.
+// Политический конвейер: сканируем все источники, дедуплицируем кандидатов,
+// сохраняем очередь в D1 и обрабатываем ограниченную порцию за один вызов Worker.
 async function collectAllPoliticsSources(env: Env) {
   await ensureSchema(env);
-  const stats: any[] = [];
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, source_url TEXT NOT NULL UNIQUE, source_name TEXT NOT NULL, raw_title TEXT NOT NULL, raw_content TEXT DEFAULT '', published_at TEXT, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+
+  const sources: any[] = [];
   const candidates: Array<{title:string;url:string;source:string;category:string;text:string;publishedAt:string}> = [];
-  const since = Date.now() - 2 * 24 * 60 * 60 * 1000;
+  const since = Date.now() - 3 * 24 * 60 * 60 * 1000;
   const cleanXml = (v:string) => String(v||"").replace(/<!\[CDATA\[|\]\]>/g,"").replace(/&quot;/g,'"').replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
 
+  // Этап 1: RSS-ленты. Не скачиваем страницы 47 статей — сохраняем анонсы,
+  // а полный текст получаем только для ограниченной порции на этапе редакторской обработки.
   for (const feed of RSS_POLITICS) {
-    const stat:any = {source:feed.source,feed_items:0,candidates_loaded:0,error:null};
+    const stat:any={source:feed.source,feed_items:0,candidates_loaded:0,already_known:0,error:null};
     try {
-      const response = await fetch(feed.url,{headers:{"User-Agent":"Mozilla/5.0"},redirect:"follow"});
-      if (!response.ok) throw new Error("RSS HTTP "+response.status);
-      const xml = await response.text();
-      const items = xml.match(/<item\b[\s\S]*?<\/item>/gi)||[];
+      const response=await fetch(feed.url,{headers:{"User-Agent":"Mozilla/5.0"},redirect:"follow"});
+      if(!response.ok)throw new Error("RSS HTTP "+response.status);
+      const xml=await response.text();
+      const items=xml.match(/<item\b[\s\S]*?<\/item>/gi)||[];
       stat.feed_items=items.length;
-      for (const item of items.slice(0,10)) {
+      for(const item of items.slice(0,15)){
         const tm=item.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
         const lm=item.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i);
         const bm=item.match(/<(?:content:encoded|encoded|description)\b[^>]*>([\s\S]*?)<\/(?:content:encoded|encoded|description)>/i);
         const dm=item.match(/<pubDate\b[^>]*>([\s\S]*?)<\/pubDate>/i);
         const title=tm?cleanXml(tm[1]):"", articleUrl=lm?cleanXml(lm[1]):"", body=bm?cleanXml(bm[1]):"";
         const date=dm?new Date(cleanXml(dm[1])):new Date();
-        if(!title||!/^https?:\/\//i.test(articleUrl)||!Number.isFinite(date.getTime())||date.getTime()<since) continue;
-        let articleText=body;
-        if(articleText.length<1200){const full=await fetchFullArticleText(articleUrl);if(full.length>articleText.length)articleText=full;}
-        if(!isSubstantiveSourceText(title,articleText))continue;
-        candidates.push({title,url:articleUrl,source:feed.source,category:feed.cat,text:articleText.slice(0,14000),publishedAt:date.toISOString()});
+        if(!title||!/^https?:\/\//i.test(articleUrl)||!Number.isFinite(date.getTime())||date.getTime()<since)continue;
+        if(!isSubstantiveSourceText(title,body))continue;
+        candidates.push({title,url:articleUrl,source:feed.source,category:feed.cat,text:body.slice(0,5000),publishedAt:date.toISOString()});
         stat.candidates_loaded++;
       }
-    } catch(e:any){stat.error=e.message;}
-    stats.push(stat);
+    }catch(e:any){stat.error=e.message;}
+    sources.push(stat);
   }
 
+  // Этап 1b: получаем ссылки РБК одним запросом, сами статьи пока не скачиваем.
   const rbcStat:any={source:"РБК",links_found:0,candidates_loaded:0,error:null};
-  try {
+  try{
     const listingUrl="https://www.rbc.ru/rubric/politics";
     const response=await fetch(listingUrl,{headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36","Accept":"text/html,application/xhtml+xml"},redirect:"follow"});
     if(!response.ok)throw new Error("РБК listing HTTP "+response.status);
@@ -558,21 +561,21 @@ async function collectAllPoliticsSources(env: Env) {
     rbcStat.links_found=found.length;
     const seen=new Set<string>();
     for(const item of found){
-      if(rbcStat.candidates_loaded>=10)break;
+      if(rbcStat.candidates_loaded>=15)break;
       let articleUrl="";try{const p=new URL(item.url,base);articleUrl=p.origin+p.pathname;}catch(_){continue;}
       if(seen.has(articleUrl))continue;seen.add(articleUrl);
-      const article=await fetchRbcArticle(articleUrl);
-      if(!isSubstantiveSourceText(item.title,article.text))continue;
-      candidates.push({title:item.title,url:articleUrl,source:"РБК",category:"Политика",text:article.text.slice(0,14000),publishedAt:article.publishedAt||new Date().toISOString()});
+      candidates.push({title:item.title,url:articleUrl,source:"РБК",category:"Политика",text:"",publishedAt:new Date().toISOString()});
       rbcStat.candidates_loaded++;
     }
   }catch(e:any){rbcStat.error=e.message;}
-  stats.push(rbcStat);
+  sources.push(rbcStat);
 
+  // Этап 2: дедупликация до AI и публикации. Сначала уже известные URL,
+  // затем сравнение материалов внутри полного набора кандидатов.
   const existingResult=await env.DB.prepare("SELECT title,content FROM news WHERE section='politics' AND processed=1 AND duplicate_of IS NULL AND published_at>=? ORDER BY published_at DESC LIMIT 500").bind(new Date(Date.now()-14*24*60*60*1000).toISOString()).all();
   const existing=existingResult.results||[];
   const unique:typeof candidates=[];
-  let exactDuplicates=0,storyDuplicates=0;
+  let exactDuplicates=0,storyDuplicates=0,queued=0,alreadyQueued=0;
   for(const c of candidates){
     const exact=await env.DB.prepare("SELECT id FROM news WHERE source_url=? LIMIT 1").bind(c.url).first();
     if(exact){exactDuplicates++;continue;}
@@ -580,22 +583,68 @@ async function collectAllPoliticsSources(env: Env) {
     if(isSameStory(c.title,c.text,unique.map(x=>({title:x.title,content:x.text})))){storyDuplicates++;continue;}
     unique.push(c);
   }
+  for(const c of unique){
+    const result=await env.DB.prepare("INSERT OR IGNORE INTO politics_queue (source_url,source_name,raw_title,raw_content,published_at,status) VALUES (?,?,?,?,?,'pending')").bind(c.url,c.source,c.title,c.text,c.publishedAt).run();
+    if(result.meta?.changes){queued++;}else{alreadyQueued++;}
+  }
 
-  let published=0,rejected=0,aiErrors=0;
+  // Этап 3: максимум пять статей за вызов. Ошибки AI сохраняются с причиной
+  // и остаются в очереди для следующего ручного запуска (до трёх попыток).
+  const batch=await env.DB.prepare("SELECT id,source_url,source_name,raw_title,raw_content,published_at,attempts FROM politics_queue WHERE status='pending' AND attempts<3 ORDER BY id ASC LIMIT 5").all();
+  let published=0,rejected=0,aiErrors=0,articleFetchErrors=0;
+  const errorDetails:any[]=[];
   const bySource:Record<string,any>={};
   const accepted:Array<{title:string;content:string}>=[];
-  for(const c of unique){
-    if(!bySource[c.source])bySource[c.source]={checked:0,published:0,rejected:0,aiErrors:0};
-    bySource[c.source].checked++;
-    if(!env.DEEPSEEK_API_KEY){aiErrors++;bySource[c.source].aiErrors++;continue;}
-    const ai=await rewriteWithAI(c.title,c.text,env.DEEPSEEK_API_KEY,"news");
-    if(!ai.success){aiErrors++;bySource[c.source].aiErrors++;console.error("Politics AI error:",c.source,ai.error);continue;}
-    if(!ai.publish||ai.section!=="politics"){rejected++;bySource[c.source].rejected++;continue;}
-    if(isSameStory(ai.title,ai.text,[...existing,...accepted])){storyDuplicates++;continue;}
-    await env.DB.prepare("INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'politics',?,1,'published')").bind(ai.title,ai.text,c.title,c.text,c.url,c.source,ai.category,c.publishedAt).run();
-    accepted.push({title:ai.title,content:ai.text});published++;bySource[c.source].published++;
+  for(const row of (batch.results||[]) as any[]){
+    const source=String(row.source_name||"");
+    if(!bySource[source])bySource[source]={checked:0,published:0,rejected:0,aiErrors:0};
+    bySource[source].checked++;
+    let sourceText=String(row.raw_content||"");
+    if(source==="РБК"||sourceText.length<900){
+      sourceText=await fetchFullArticleText(String(row.source_url));
+    }
+    if(!isSubstantiveSourceText(String(row.raw_title),sourceText)){
+      articleFetchErrors++;
+      const reason=sourceText.length<100?"Не удалось получить содержательный текст статьи":"Текст статьи не прошёл проверку содержательности";
+      await env.DB.prepare("UPDATE politics_queue SET attempts=attempts+1,last_error=?,updated_at=CURRENT_TIMESTAMP,status=CASE WHEN attempts+1>=3 THEN 'failed' ELSE 'pending' END WHERE id=?").bind(reason,row.id).run();
+      errorDetails.push({source,title:row.raw_title,error:reason});
+      continue;
+    }
+    const ai=await rewriteWithAI(String(row.raw_title),sourceText,env.DEEPSEEK_API_KEY,"news");
+    if(!ai.success){
+      aiErrors++;bySource[source].aiErrors++;
+      const reason=String(ai.error||"Неизвестная ошибка AI").slice(0,1200);
+      await env.DB.prepare("UPDATE politics_queue SET attempts=attempts+1,last_error=?,updated_at=CURRENT_TIMESTAMP,status=CASE WHEN attempts+1>=3 THEN 'failed' ELSE 'pending' END WHERE id=?").bind(reason,row.id).run();
+      errorDetails.push({source,title:row.raw_title,error:reason});
+      continue;
+    }
+    if(!ai.publish||ai.section!=="politics"){
+      rejected++;bySource[source].rejected++;
+      await env.DB.prepare("UPDATE politics_queue SET status='rejected',last_error='AI отклонил материал или определил другой раздел',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(row.id).run();
+      continue;
+    }
+    if(isSameStory(ai.title,ai.text,[...existing,...accepted])){
+      storyDuplicates++;
+      await env.DB.prepare("UPDATE politics_queue SET status='duplicate',last_error='Дубликат после редакторской обработки',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(row.id).run();
+      continue;
+    }
+    await env.DB.prepare("INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'politics',?,1,'published')").bind(ai.title,ai.text,row.raw_title,sourceText,row.source_url,source,ai.category,row.published_at||new Date().toISOString()).run();
+    await env.DB.prepare("UPDATE politics_queue SET status='published',raw_content=?,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(sourceText,row.id).run();
+    accepted.push({title:ai.title,content:ai.text});published++;bySource[source].published++;
   }
-  return {section:"politics",collection_order:["all_sources","deduplication","publication"],sources:stats,candidates_found:candidates.length,unique_after_dedup:unique.length,duplicates:{exact_source_url:exactDuplicates,same_story:storyDuplicates},published,rejected,aiErrors,by_source:bySource};
+
+  const pending=await env.DB.prepare("SELECT COUNT(*) AS count FROM politics_queue WHERE status='pending' AND attempts<3").first() as any;
+  const failed=await env.DB.prepare("SELECT COUNT(*) AS count FROM politics_queue WHERE status='failed'").first() as any;
+  return {
+    section:"politics",
+    collection_order:["scan_all_sources","deduplicate_before_ai","process_batch"],
+    sources,
+    candidates_found:candidates.length,
+    unique_after_dedup:unique.length,
+    duplicates:{exact_source_url:exactDuplicates,same_story:storyDuplicates},
+    queue:{newly_queued:queued,already_queued:alreadyQueued,processed_this_run:(batch.results||[]).length,pending:Number(pending?.count||0),failed:Number(failed?.count||0),batch_limit:5},
+    published,rejected,aiErrors,articleFetchErrors,by_source:bySource,error_details:errorDetails
+  };
 }
 
 // Отдельный сборщик политических публикаций РБК: читает рубрику сайта, а не RSS.
