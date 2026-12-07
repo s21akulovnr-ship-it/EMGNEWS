@@ -380,6 +380,93 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/review-published-politics') {
+      try {
+        await ensureSchema(env);
+        const afterId = Math.max(0, Number.parseInt(url.searchParams.get("after_id") || "0", 10) || 0);
+        const limit = Math.min(3, Math.max(1, Number.parseInt(url.searchParams.get("limit") || "3", 10) || 3));
+        const apply = url.searchParams.get("apply") === "1";
+        if (apply && url.searchParams.get("confirm") !== "REVIEW-PUBLISHED-POLITICS") {
+          return new Response(JSON.stringify({
+            success: false,
+            error: "Для записи исправлений добавьте confirm=REVIEW-PUBLISHED-POLITICS. Без apply=1 endpoint работает в режиме предварительного просмотра."
+          }), { status: 400, headers: { "Content-Type": "application/json" } });
+        }
+        if (!env.DEEPSEEK_API_KEY) throw new Error("Не задан DEEPSEEK_API_KEY");
+        const rowsResult = await env.DB.prepare(
+          "SELECT id,title,content,raw_title,source_url,source_name,category,published_at FROM news WHERE section='politics' AND processed=1 AND COALESCE(editorial_status,'published')='published' AND COALESCE(duplicate_of,0)=0 AND id>? ORDER BY id ASC LIMIT ?"
+        ).bind(afterId, limit).all();
+        const rows: any[] = rowsResult.results || [];
+        const results: any[] = [];
+        let updated = 0;
+        let approved = 0;
+        let needsReview = 0;
+        let lastProcessedId = afterId;
+
+        for (const row of rows) {
+          lastProcessedId = Number(row.id);
+          const oldTitle = String(row.title || "");
+          try {
+            const sourceTitle = String(row.raw_title || row.title || "");
+            const sourceText = await fetchFullArticleText(String(row.source_url || ""));
+            if (!isSubstantiveSourceText(sourceTitle, sourceText)) {
+              needsReview++;
+              results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "source_unavailable", error: "Не удалось получить полный содержательный текст оригинальной статьи; публикация оставлена без изменений." });
+              continue;
+            }
+            const ai = await rewriteWithAI(sourceTitle, sourceText, env.DEEPSEEK_API_KEY, "news");
+            if (!ai.success) {
+              needsReview++;
+              results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "verification_error", error: ai.error || "Ошибка редакторской обработки; публикация оставлена без изменений." });
+              continue;
+            }
+            if (!ai.publish || ai.section !== "politics") {
+              needsReview++;
+              results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "not_approved", error: "После проверки материал не получил разрешение на публикацию в разделе «Политика»; прежняя версия сохранена." });
+              continue;
+            }
+            approved++;
+            const item = {
+              id: row.id,
+              source: row.source_name,
+              status: apply ? "updated" : "ready_to_update",
+              old_title: oldTitle,
+              new_title: ai.title,
+              old_content: String(row.content || ""),
+              new_content: ai.text
+            };
+            if (apply) {
+              await env.DB.prepare(
+                "UPDATE news SET title=?,content=?,raw_content=?,last_reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND section='politics' AND processed=1 AND COALESCE(editorial_status,'published')='published'"
+              ).bind(ai.title, ai.text, sourceText, row.id).run();
+              updated++;
+            }
+            results.push(item);
+          } catch (e: any) {
+            needsReview++;
+            results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "error", error: String(e?.message || e).slice(0, 700) + " Публикация оставлена без изменений." });
+          }
+        }
+
+        return new Response(JSON.stringify({
+          success: true,
+          task: "review_published_politics",
+          mode: apply ? "applied" : "preview",
+          batch_limit: limit,
+          after_id: afterId,
+          next_after_id: rows.length ? lastProcessedId : null,
+          finished: rows.length < limit,
+          selected: rows.length,
+          approved,
+          updated,
+          needs_manual_review: needsReview,
+          results
+        }), { headers: { "Content-Type": "application/json" } });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: e.message }), { status: 500, headers: { "Content-Type": "application/json" } });
+      }
+    }
+
     if (url.pathname === '/api/collect') {
       try {
         // Сначала политика со всех источников, затем отдельный сбор «Бантиков».
