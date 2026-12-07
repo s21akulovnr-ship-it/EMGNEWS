@@ -78,7 +78,7 @@ function isBantikiSource(sourceName: string): boolean {
   return RSS_BANTIKI.some(feed => feed.source === String(sourceName || ""));
 }
 
-function resolveNewsSection(aiSection: string, title: string, sourceText: string, sourceName = ""): "politics" | "bantiki" | "all" | "afisha" | "review" {
+function resolveNewsSection(aiSection: string, title: string, sourceText: string, sourceName = ""): "politics" | "bantiki" | "afisha" | "review" {
   if (["КП Афиша", "The City"].includes(sourceName)) return aiSection === "afisha" ? "afisha" : "review";
   if (aiSection === "afisha") return "review";
   const politicalSignal = hasPoliticalSignal(title + " " + sourceText);
@@ -86,7 +86,7 @@ function resolveNewsSection(aiSection: string, title: string, sourceText: string
   // Жёсткая изоляция источников: политические RSS не идут в «Бантики»,
   // а источники «Бантиков» не идут в «Политику».
   if (isPoliticsSource(sourceName)) {
-    if (aiSection === "bantiki") return "all";
+    if (aiSection === "bantiki") return "review";
     if (aiSection === "politics" || politicalSignal) return "politics";
   }
   if (isBantikiSource(sourceName)) {
@@ -94,13 +94,13 @@ function resolveNewsSection(aiSection: string, title: string, sourceText: string
     // не публикуем его в «Политике»: отправляем на дополнительную проверку.
     if (aiSection === "politics" || politicalSignal) return "review";
     if (aiSection === "bantiki") return "bantiki";
-    if (aiSection === "all") return "all";
+
     return "review";
   }
 
   if (aiSection === "politics" || politicalSignal) return "politics";
   if (aiSection === "bantiki") return "bantiki";
-  if (aiSection === "all") return "all";
+
   return "review";
 }
 
@@ -173,15 +173,12 @@ export default {
         const section = url.searchParams.get('section') || 'bantiki';
         const limit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
         const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
-        const query = section === 'all'
-          ? "SELECT * FROM news WHERE processed = 1 AND duplicate_of IS NULL AND section IN ('bantiki', 'politics', 'all', 'afisha') ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
-          : section === 'bantiki'
-            ? "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL AND interest_score >= 55 ORDER BY interest_score DESC, published_at DESC, id DESC LIMIT ? OFFSET ?"
-            : "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?";
+        if (section === "all") return new Response(JSON.stringify({ error: "Раздел «Все новости» отключён" }), { status: 404, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
+        const query = section === 'bantiki'
+          ? "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL AND interest_score >= 55 ORDER BY interest_score DESC, published_at DESC, id DESC LIMIT ? OFFSET ?"
+          : "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?";
         const statement = env.DB.prepare(query);
-        const { results } = section === 'all'
-          ? await statement.bind(limit, offset).all()
-          : await statement.bind(section, limit, offset).all();
+        const { results } = await statement.bind(section, limit, offset).all();
         return new Response(JSON.stringify(results), {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
         });
@@ -281,16 +278,9 @@ export default {
     }
 
     if (url.pathname === '/api/collect-rbc') {
-      try {
-        const result = await collectRbcPolitics(env);
-        return new Response(JSON.stringify({ success: true, task: "rbc_politics_only", result }), {
-          headers: { "Content-Type": "application/json" }
-        });
-      } catch (e: any) {
-        return new Response(JSON.stringify({ success: false, error: e.message }), {
-          status: 500, headers: { "Content-Type": "application/json" }
-        });
-      }
+      return new Response(JSON.stringify({ success: false, error: "РБК собирается общим политическим сборщиком через /api/collect" }), {
+        status: 410, headers: { "Content-Type": "application/json" }
+      });
     }
 
     if (url.pathname === '/api/collect-bantiki') {
@@ -308,20 +298,13 @@ export default {
 
     if (url.pathname === '/api/collect') {
       try {
-        // Один ручной запуск: по одной очередной RSS-ленте «Бантиков» и политики,
-        // плюс отдельный сборщик РБК. Индексы каждого направления независимы.
+        // Один запуск: «Бантики» отдельно, политика сразу со всех источников.
         const bantiki = await collectAndProcess(env, "bantiki");
-        const politics = await collectAndProcess(env, "politics");
-        let rbc: any;
-        try {
-          rbc = await collectRbcPolitics(env);
-        } catch (error: any) {
-          rbc = { source: "РБК", error: error.message };
-        }
+        const politics = await collectAllPoliticsSources(env);
         return new Response(JSON.stringify({
           success: true,
           task: "combined_news_collection",
-          results: { bantiki, politics, rbc }
+          results: { bantiki, politics }
         }), {
           headers: { "Content-Type": "application/json" }
         });
@@ -376,7 +359,7 @@ async function rewriteWithAI(title: string, sourceText: string, apiKey: string, 
 СНАЧАЛА определи редакционную пригодность и раздел. Это два разных решения.
 section="politics" — если главная тема: политика, государственное управление, действия государственных органов, официальные заявления политиков/чиновников, дипломатия, международные отношения, санкции, выборы, законы, политические конфликты.
 section="bantiki" — ТОЛЬКО если это достоверная необычная, удивительная, забавная или познавательная история, вызывающая эффект «Ничего себе!». Подходят: научные открытия и достоверные археологические загадки; необычные явления природы и истории животных; культура и история с неожиданным сюжетом; технологии и изобретения; необычные человеческие истории; забавные случаи, ошибки и совпадения; необычные инициативы жителей, самоорганизация и социальные проекты; нестандартные городские инициативы, если сама история действительно необычна.
-section="all" — если это полноценная, достоверная и редакционно пригодная новость, но она не относится ни к политике, ни к тематике «Бантиков». Например, обычные происшествия, общественные, экономические, городские и другие новости. Это не корзина для непроверенных текстов: исходник должен содержать достаточные факты, а пересказ — строго им соответствовать.
+Материалы, которые не относятся ни к политике, ни к «Бантикам», не публикуй: верни section="review" и publish=false.
 section="review" и publish=false — если исходника недостаточно, факты нельзя надёжно изложить или материал вообще не является пригодной новостью. Не отправляй такую запись в публичные разделы.
 ОБЯЗАТЕЛЬНО НЕ ПУБЛИКОВАТЬ в «Бантиках»: обычную новостную хронику; сообщения о ранениях, гибели, атаках БПЛА, обстрелах и военных инцидентах; бытовые происшествия; обычную криминальную хронику; трагедии; рутинные финансовые, биржевые и корпоративные новости; обычные заявления, отчёты и административную рутину; обычные спортивные результаты; погоду и болезни; сплетни и обычные скандалы знаменитостей.
 Строго запрещены мистика, паранормальные явления, НЛО без подтверждений, псевдонаука и конспирология. Допустимы только подтверждённые научные загадки и археологические тайны.
@@ -387,7 +370,7 @@ section="review" и publish=false — если исходника недоста
 Если section="bantiki", дополнительно оцени ИНТЕРЕСНОСТЬ материала по шкале 0–100: необычность и оригинальность — 0–25; интерес широкой аудитории — 0–20; значимость открытия/события — 0–20; эффект удивления и любопытства — 0–15; новизна информации — 0–10; качество и полнота исходного материала — 0–10. Сумма interest_score должна точно равняться сумме шести чисел в interest_breakdown. Оценивай фактическое содержание, а не громкость заголовка и не известность источника. Если материал не заслуживает раздела "bantiki", укажи другой section и interest_score=0.
 Для разделов кроме "bantiki" укажи interest_score=0 и все значения interest_breakdown=0.
 Верни ТОЛЬКО корректный JSON без Markdown и пояснений:
-{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics, bantiki, all или review","publish":true или false,"interest_score":0,"interest_breakdown":{"originality":0,"audience_interest":0,"significance":0,"surprise":0,"novelty":0,"source_quality":0}}
+{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics, bantiki или review","publish":true или false,"interest_score":0,"interest_breakdown":{"originality":0,"audience_interest":0,"significance":0,"surprise":0,"novelty":0,"source_quality":0}}
 Заголовок источника:
 ${title}
 Полный текст источника:
@@ -439,7 +422,7 @@ ${sourceText}`;
     }
     const categories = ["Политика","Экономика","Общество","Международное","Культура","Наука","Технологии","Космос","Удивительное","Спорт","Происшествия","Авто","Туризм","Здоровье"];
     if (!categories.includes(String(parsed.category))) throw new Error("AI вернул категорию вне разрешённого списка");
-    if (parsed.section !== "politics" && parsed.section !== "bantiki" && parsed.section !== "all" && parsed.section !== "afisha" && parsed.section !== "review") throw new Error("AI вернул неизвестный раздел");
+    if (parsed.section !== "politics" && parsed.section !== "bantiki" && parsed.section !== "afisha" && parsed.section !== "review") throw new Error("AI вернул неизвестный раздел");
     if (typeof parsed.publish !== "boolean") throw new Error("AI не указал publish true/false");
     const category = String(parsed.category);
     const section = parsed.section;
@@ -520,6 +503,101 @@ async function processAfishaPages(env: Env) {
   }
   return summary;
 }
+// Сначала собираем все политические источники, затем дедуплицируем общий пул,
+// и только после этого публикуем уникальные материалы, подтверждённые как политика.
+async function collectAllPoliticsSources(env: Env) {
+  await ensureSchema(env);
+  const stats: any[] = [];
+  const candidates: Array<{title:string;url:string;source:string;category:string;text:string;publishedAt:string}> = [];
+  const since = Date.now() - 2 * 24 * 60 * 60 * 1000;
+  const cleanXml = (v:string) => String(v||"").replace(/<!\[CDATA\[|\]\]>/g,"").replace(/&quot;/g,'"').replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+
+  for (const feed of RSS_POLITICS) {
+    const stat:any = {source:feed.source,feed_items:0,candidates_loaded:0,error:null};
+    try {
+      const response = await fetch(feed.url,{headers:{"User-Agent":"Mozilla/5.0"},redirect:"follow"});
+      if (!response.ok) throw new Error("RSS HTTP "+response.status);
+      const xml = await response.text();
+      const items = xml.match(/<item\b[\s\S]*?<\/item>/gi)||[];
+      stat.feed_items=items.length;
+      for (const item of items.slice(0,10)) {
+        const tm=item.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+        const lm=item.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i);
+        const bm=item.match(/<(?:content:encoded|encoded|description)\b[^>]*>([\s\S]*?)<\/(?:content:encoded|encoded|description)>/i);
+        const dm=item.match(/<pubDate\b[^>]*>([\s\S]*?)<\/pubDate>/i);
+        const title=tm?cleanXml(tm[1]):"", articleUrl=lm?cleanXml(lm[1]):"", body=bm?cleanXml(bm[1]):"";
+        const date=dm?new Date(cleanXml(dm[1])):new Date();
+        if(!title||!/^https?:\/\//i.test(articleUrl)||!Number.isFinite(date.getTime())||date.getTime()<since) continue;
+        let articleText=body;
+        if(articleText.length<1200){const full=await fetchFullArticleText(articleUrl);if(full.length>articleText.length)articleText=full;}
+        if(!isSubstantiveSourceText(title,articleText))continue;
+        candidates.push({title,url:articleUrl,source:feed.source,category:feed.cat,text:articleText.slice(0,14000),publishedAt:date.toISOString()});
+        stat.candidates_loaded++;
+      }
+    } catch(e:any){stat.error=e.message;}
+    stats.push(stat);
+  }
+
+  const rbcStat:any={source:"РБК",links_found:0,candidates_loaded:0,error:null};
+  try {
+    const listingUrl="https://www.rbc.ru/rubric/politics";
+    const response=await fetch(listingUrl,{headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36","Accept":"text/html,application/xhtml+xml"},redirect:"follow"});
+    if(!response.ok)throw new Error("РБК listing HTTP "+response.status);
+    const found:Array<{url:string;title:string}>=[];
+    let current:{url:string;title:string}|null=null;
+    const base=new URL(listingUrl);
+    await new HTMLRewriter().on("a[href]",{
+      element(element:any){
+        const href=element.getAttribute("href")||"";
+        try{const p=new URL(href,base);if(p.hostname!=="www.rbc.ru"||!/^\/(politics|world)\//.test(p.pathname))return;}catch(_){return;}
+        current={url:href,title:""};
+        element.onEndTag(()=>{if(current){const title=current.title.replace(/\s+/g," ").trim();if(title.length>=18)found.push({url:current.url,title});}current=null;});
+      },
+      text(chunk:any){if(current)current.title+=chunk.text;}
+    }).transform(response).text();
+    rbcStat.links_found=found.length;
+    const seen=new Set<string>();
+    for(const item of found){
+      if(rbcStat.candidates_loaded>=10)break;
+      let articleUrl="";try{const p=new URL(item.url,base);articleUrl=p.origin+p.pathname;}catch(_){continue;}
+      if(seen.has(articleUrl))continue;seen.add(articleUrl);
+      const article=await fetchRbcArticle(articleUrl);
+      if(!isSubstantiveSourceText(item.title,article.text))continue;
+      candidates.push({title:item.title,url:articleUrl,source:"РБК",category:"Политика",text:article.text.slice(0,14000),publishedAt:article.publishedAt||new Date().toISOString()});
+      rbcStat.candidates_loaded++;
+    }
+  }catch(e:any){rbcStat.error=e.message;}
+  stats.push(rbcStat);
+
+  const existingResult=await env.DB.prepare("SELECT title,content FROM news WHERE section='politics' AND processed=1 AND duplicate_of IS NULL AND published_at>=? ORDER BY published_at DESC LIMIT 500").bind(new Date(Date.now()-14*24*60*60*1000).toISOString()).all();
+  const existing=existingResult.results||[];
+  const unique:typeof candidates=[];
+  let exactDuplicates=0,storyDuplicates=0;
+  for(const c of candidates){
+    const exact=await env.DB.prepare("SELECT id FROM news WHERE source_url=? LIMIT 1").bind(c.url).first();
+    if(exact){exactDuplicates++;continue;}
+    if(isSameStory(c.title,c.text,existing)){storyDuplicates++;continue;}
+    if(isSameStory(c.title,c.text,unique.map(x=>({title:x.title,content:x.text})))){storyDuplicates++;continue;}
+    unique.push(c);
+  }
+
+  let published=0,rejected=0,aiErrors=0;
+  const bySource:Record<string,any>={};
+  const accepted:Array<{title:string;content:string}>=[];
+  for(const c of unique){
+    if(!bySource[c.source])bySource[c.source]={checked:0,published:0,rejected:0,aiErrors:0};
+    bySource[c.source].checked++;
+    if(!env.DEEPSEEK_API_KEY){aiErrors++;bySource[c.source].aiErrors++;continue;}
+    const ai=await rewriteWithAI(c.title,c.text,env.DEEPSEEK_API_KEY,"news");
+    if(!ai.success){aiErrors++;bySource[c.source].aiErrors++;console.error("Politics AI error:",c.source,ai.error);continue;}
+    if(!ai.publish||ai.section!=="politics"){rejected++;bySource[c.source].rejected++;continue;}
+    if(isSameStory(ai.title,ai.text,[...existing,...accepted])){storyDuplicates++;continue;}
+    await env.DB.prepare("INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'politics',?,1,'published')").bind(ai.title,ai.text,c.title,c.text,c.url,c.source,ai.category,c.publishedAt).run();
+    accepted.push({title:ai.title,content:ai.text});published++;bySource[c.source].published++;
+  }
+  return {section:"politics",collection_order:["all_sources","deduplication","publication"],sources:stats,candidates_found:candidates.length,unique_after_dedup:unique.length,duplicates:{exact_source_url:exactDuplicates,same_story:storyDuplicates},published,rejected,aiErrors,by_source:bySource};
+}
+
 // Отдельный сборщик политических публикаций РБК: читает рубрику сайта, а не RSS.
 async function collectRbcPolitics(env: Env) {
   await ensureSchema(env);
