@@ -296,6 +296,19 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/reset-politics-queue') {
+      try {
+        await ensureSchema(env);
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, source_url TEXT NOT NULL UNIQUE, source_name TEXT NOT NULL, raw_title TEXT NOT NULL, raw_content TEXT DEFAULT '', published_at TEXT, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+        const resetAt = new Date().toISOString();
+        const deleted = await env.DB.prepare("DELETE FROM politics_queue").run();
+        await env.DB.prepare("INSERT INTO collection_state (key,value,updated_at) VALUES ('politics_reset_at',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(resetAt).run();
+        return new Response(JSON.stringify({ success: true, task: "politics_queue_reset", deleted: Number(deleted.meta?.changes || 0), reset_at: resetAt, published_news_preserved: true, primary_window_hours: 1, maximum_window_hours: 3 }), { headers: { "Content-Type": "application/json" } });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: e.message }), { status: 500, headers: { "Content-Type": "application/json" } });
+      }
+    }
+
     if (url.pathname === '/api/collect') {
       try {
         // Один запуск: «Бантики» отдельно, политика сразу со всех источников.
@@ -537,8 +550,11 @@ async function collectAllPoliticsSources(env: Env) {
   const sources = [];
   const candidates = [];
   const now = Date.now();
-  const since12h = now - 12 * 60 * 60 * 1000;
-  const since24h = now - 24 * 60 * 60 * 1000;
+  const since1h = now - 1 * 60 * 60 * 1000;
+  const since3h = now - 3 * 60 * 60 * 1000;
+  const resetState = await env.DB.prepare("SELECT value FROM collection_state WHERE key='politics_reset_at'").first() as any;
+  const resetAtMs = resetState?.value ? new Date(String(resetState.value)).getTime() : 0;
+  const effectiveSince3h = Math.max(since3h, Number.isFinite(resetAtMs) ? resetAtMs : 0);
   const cleanXml = (v: string) => String(v || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 
   for (const feed of RSS_POLITICS) {
@@ -558,7 +574,7 @@ async function collectAllPoliticsSources(env: Env) {
         const articleUrl = lm ? cleanXml(lm[1]) : "";
         const body = bm ? cleanXml(bm[1]) : "";
         const date = dm ? new Date(cleanXml(dm[1])) : new Date(0);
-        if (!title || !/^https?:\/\//i.test(articleUrl) || !Number.isFinite(date.getTime()) || date.getTime() < since24h || date.getTime() > now + 60 * 60 * 1000 || title.length < 12) continue;
+        if (!title || !/^https?:\/\//i.test(articleUrl) || !Number.isFinite(date.getTime()) || date.getTime() < effectiveSince3h || date.getTime() > now + 60 * 60 * 1000 || title.length < 12) continue;
         candidates.push({ title, url: articleUrl, source: feed.source, category: feed.cat, text: body.slice(0, 5000), publishedAt: date.toISOString(), publishedMs: date.getTime() });
         stat.candidates_loaded++;
       }
@@ -599,7 +615,7 @@ async function collectAllPoliticsSources(env: Env) {
         const dateMatch = html.match(/(?:property=["']article:published_time["']|name=["']datePublished["']|itemprop=["']datePublished["'])[^>]*content=["']([^"']+)["']/i) || html.match(/"datePublished"\s*:\s*"([^"]+)"/i);
         if (!dateMatch) continue;
         const published = new Date(dateMatch[1]);
-        if (!Number.isFinite(published.getTime()) || published.getTime() < since24h || published.getTime() > now + 60 * 60 * 1000) continue;
+        if (!Number.isFinite(published.getTime()) || published.getTime() < effectiveSince3h || published.getTime() > now + 60 * 60 * 1000) continue;
         candidates.push({ title: item.title, url: articleUrl, source: "РБК", category: "Политика", text: "", publishedAt: published.toISOString(), publishedMs: published.getTime() });
         rbcStat.candidates_loaded++;
       } catch (_) { continue; }
@@ -607,17 +623,17 @@ async function collectAllPoliticsSources(env: Env) {
   } catch (e: any) { rbcStat.error = e.message; }
   sources.push(rbcStat);
 
-  // Основное окно — 12 часов. Если в нём меньше 15 кандидатов,
-  // расширяем поиск до 24 часов, но никогда не берём материалы старше суток.
-  const fresh12hCount = candidates.filter(c => c.publishedMs >= since12h).length;
-  const searchWindowHours = fresh12hCount >= 15 ? 12 : 24;
-  const selectedCandidates = candidates.filter(c => c.publishedMs >= (searchWindowHours === 12 ? since12h : since24h) && c.publishedMs <= now + 60 * 60 * 1000);
+  // Основное окно — 1 час. Если в нём меньше 15 кандидатов,
+  // расширяем поиск максимум до 3 часов; после ручного сброса старые материалы не берём.
+  const fresh1hCount = candidates.filter(c => c.publishedMs >= since1h).length;
+  const searchWindowHours = fresh1hCount >= 15 ? 1 : 3;
+  const selectedCandidates = candidates.filter(c => c.publishedMs >= Math.max(searchWindowHours === 1 ? since1h : since3h, Number.isFinite(resetAtMs) ? resetAtMs : 0) && c.publishedMs <= now + 60 * 60 * 1000);
   candidates.length = 0;
   candidates.push(...selectedCandidates);
 
   // Просроченные необработанные материалы сохраняем в таблице, но исключаем
   // из рейтинга и публикации, чтобы очередь не обходила новое временное окно.
-  await env.DB.prepare("UPDATE politics_queue SET status='expired',last_error='Старше допустимого окна публикации (24 часа)',updated_at=CURRENT_TIMESTAMP WHERE status='pending' AND published_at IS NOT NULL AND published_at < ?").bind(new Date(since24h).toISOString()).run();
+  await env.DB.prepare("UPDATE politics_queue SET status='expired',last_error='Старше допустимого окна публикации (24 часа)',updated_at=CURRENT_TIMESTAMP WHERE status='pending' AND published_at IS NOT NULL AND published_at < ?").bind(new Date(effectiveSince3h).toISOString()).run();
 
   const existingResult = await env.DB.prepare("SELECT title,content FROM news WHERE section='politics' AND processed=1 AND duplicate_of IS NULL AND published_at>=? ORDER BY published_at DESC LIMIT 500").bind(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()).all();
   const existing = existingResult.results || [];
@@ -735,8 +751,8 @@ async function collectAllPoliticsSources(env: Env) {
   const rankedPending = await env.DB.prepare("SELECT COUNT(*) AS count FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NOT NULL").first() as any;
   return {
     section: "politics",
-    collection_order: ["scan_all_sources", "apply_12h_window_or_24h_fallback", "deduplicate_before_ai", "score_all_pending_news", "rank_by_priority", "fetch_full_text_and_publish_top_5"],
-    freshness: { primary_window_hours: 12, fallback_window_hours: 24, fallback_trigger: "fewer_than_15_candidates_in_last_12_hours", selected_window_hours: searchWindowHours, candidates_in_last_12_hours: fresh12hCount, older_than_24h_excluded: true },
+    collection_order: ["scan_all_sources", "apply_1h_window_or_3h_fallback", "deduplicate_before_ai", "score_all_pending_news", "rank_by_priority", "fetch_full_text_and_publish_top_5"],
+    freshness: { primary_window_hours: 1, fallback_window_hours: 3, fallback_trigger: "fewer_than_15_candidates_in_last_1_hour", selected_window_hours: searchWindowHours, candidates_in_last_1_hour: fresh1hCount, older_than_3h_excluded: true, reset_at: resetState?.value || null },
     sources,
     candidates_found: candidates.length,
     unique_after_dedup: unique.length,
