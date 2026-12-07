@@ -293,10 +293,23 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/collect-bantiki') {
+      try {
+        const results = await collectAndProcess(env, "bantiki");
+        return new Response(JSON.stringify({ success: true, task: "bantiki_only", results }), {
+          headers: { "Content-Type": "application/json" }
+        });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/collect') {
       try {
-        const results = await collectAndProcess(env);
-        return new Response(JSON.stringify({ success: true, task: "bantiki_only", results }), {
+        const results = await collectAndProcess(env, "politics");
+        return new Response(JSON.stringify({ success: true, task: "politics_only", results }), {
           headers: { "Content-Type": "application/json" }
         });
       } catch (e: any) {
@@ -922,7 +935,7 @@ async function runMaintenanceOnly(env: Env) {
   return { maintenance: { pending, reviewed, titles, dedup }, collection: "paused" };
 }
 
-async function collectAndProcess(env: Env) {
+async function collectAndProcess(env: Env, target: "bantiki" | "politics" = "bantiki") {
   await ensureSchema(env);
   const messages: any[] = [];
   const twoDaysAgo = new Date();
@@ -1022,23 +1035,26 @@ async function collectAndProcess(env: Env) {
     }
   }
 
-  // Один вызов Worker обрабатывает только одну RSS-ленту.
-  // Индекс следующей ленты хранится в D1, поэтому прогресс не теряется между вызовами.
-  const state = await env.DB.prepare("SELECT value FROM collection_state WHERE key = 'bantiki_feed_index'").first();
-  const feedIndex = Number(state?.value || 0) % RSS_BANTIKI.length;
-  const selectedFeed = RSS_BANTIKI[feedIndex];
-  const nextFeedIndex = (feedIndex + 1) % RSS_BANTIKI.length;
+  // Один вызов обрабатывает одну ленту выбранного раздела.
+  // Отдельные индексы не дают политике и «Бантикам» влиять друг на друга.
+  const feeds = target === "politics" ? RSS_POLITICS : RSS_BANTIKI;
+  const stateKey = target === "politics" ? "politics_feed_index" : "bantiki_feed_index";
+  const state = await env.DB.prepare("SELECT value FROM collection_state WHERE key = ?").bind(stateKey).first();
+  const feedIndex = Number(state?.value || 0) % feeds.length;
+  const selectedFeed = feeds[feedIndex];
+  const nextFeedIndex = (feedIndex + 1) % feeds.length;
   await env.DB.prepare(
-    "INSERT INTO collection_state (key, value, updated_at) VALUES ('bantiki_feed_index', ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP"
-  ).bind(String(nextFeedIndex)).run();
+    "INSERT INTO collection_state (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP"
+  ).bind(stateKey, String(nextFeedIndex)).run();
 
-  await processRSS([selectedFeed], 'bantiki');
+  await processRSS([selectedFeed], target);
   messages.push({
     other_sections: "paused",
     batch: "one_feed_per_invocation",
+    section: target,
     current_feed_index: feedIndex,
     next_feed_index: nextFeedIndex,
-    next_feed: RSS_BANTIKI[nextFeedIndex].source
+    next_feed: feeds[nextFeedIndex].source
   });
 
   // Обслуживаем только небольшую очередь. Повторная AI-проверка уже опубликованных
