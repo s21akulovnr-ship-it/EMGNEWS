@@ -854,7 +854,7 @@ async function collectAllPoliticsSources(env: Env) {
   const publicationPaused = remainingUnscored > 0 || !!scoringError;
 
   if (!publicationPaused) {
-    batch = await env.DB.prepare("SELECT id,source_url,source_name,raw_title,raw_content,published_at,attempts,priority_score,priority_reason FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NOT NULL ORDER BY priority_score DESC,COALESCE(published_at,'') DESC,id DESC LIMIT 5").all();
+    batch = await env.DB.prepare("SELECT id,source_url,source_name,raw_title,raw_content,published_at,attempts,priority_score,priority_reason FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NOT NULL ORDER BY COALESCE(published_at,'') DESC,priority_score DESC,id DESC LIMIT 5").all();
     for (const row of (batch.results || []) as any[]) {
       const source = String(row.source_name || "");
       if (!bySource[source]) bySource[source] = { checked: 0, published: 0, rejected: 0, aiErrors: 0 };
@@ -912,7 +912,7 @@ async function collectAllPoliticsSources(env: Env) {
     unique_after_dedup: unique.length,
     duplicates: { exact_source_url: exactDuplicates, same_story: storyDuplicates },
     ranking: { scored_this_run: scoredThisRun, scoring_batch_limit: SCORE_BATCH_LIMIT, ranked_pending: Number(rankedPending?.count || 0), unscored_pending: remainingUnscored, publication_paused: publicationPaused, scoring_error: scoringError, scoring_details: scoringDetails },
-    queue: { newly_queued: queued, already_queued: alreadyQueued, processed_this_run: (batch.results || []).length, pending: Number(pending?.count || 0), failed: Number(failed?.count || 0), batch_limit: 5, processing_order: "priority_score_desc_then_published_at_desc" },
+    queue: { newly_queued: queued, already_queued: alreadyQueued, processed_this_run: (batch.results || []).length, pending: Number(pending?.count || 0), failed: Number(failed?.count || 0), batch_limit: 5, processing_order: "published_at_desc_then_priority_score_desc" },
     published, rejected, aiErrors, articleFetchErrors, politics_deduplication: politicsDeduplication, by_source: bySource, error_details: errorDetails
   };
 }
