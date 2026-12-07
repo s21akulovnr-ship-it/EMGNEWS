@@ -296,6 +296,45 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/reset-all-news') {
+      try {
+        if (url.searchParams.get('confirm') !== 'RESET-ALL-NEWS') {
+          return new Response(JSON.stringify({ success: false, error: "Для полного сброса добавьте параметр confirm=RESET-ALL-NEWS" }), {
+            status: 400, headers: { "Content-Type": "application/json" }
+          });
+        }
+        await ensureSchema(env);
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, source_url TEXT NOT NULL UNIQUE, source_name TEXT NOT NULL, raw_title TEXT NOT NULL, raw_content TEXT DEFAULT '', published_at TEXT, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+        for (const sql of [
+          "ALTER TABLE politics_queue ADD COLUMN priority_score INTEGER DEFAULT NULL",
+          "ALTER TABLE politics_queue ADD COLUMN priority_reason TEXT DEFAULT NULL",
+          "ALTER TABLE politics_queue ADD COLUMN scored_at TEXT DEFAULT NULL",
+          "ALTER TABLE politics_queue ADD COLUMN score_version TEXT DEFAULT NULL"
+        ]) { try { await env.DB.prepare(sql).run(); } catch (_) {} }
+        const resetAt = new Date().toISOString();
+        const deletedNews = await env.DB.prepare("DELETE FROM news").run();
+        const deletedPoliticsQueue = await env.DB.prepare("DELETE FROM politics_queue").run();
+        await env.DB.prepare("DELETE FROM collection_state").run();
+        await env.DB.prepare("INSERT INTO collection_state (key,value,updated_at) VALUES ('politics_reset_at',?,CURRENT_TIMESTAMP)").bind(resetAt).run();
+        return new Response(JSON.stringify({
+          success: true,
+          task: "full_news_reset",
+          deleted_news: Number(deletedNews.meta?.changes || 0),
+          deleted_politics_queue: Number(deletedPoliticsQueue.meta?.changes || 0),
+          collection_state_cleared: true,
+          bantiki_feed_index_reset_to: 0,
+          politics_feed_index_reset_to: 0,
+          reset_at: resetAt,
+          site_and_schema_preserved: true,
+          rss_sources_preserved: true
+        }), { headers: { "Content-Type": "application/json" } });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/reset-politics-queue') {
       try {
         await ensureSchema(env);
