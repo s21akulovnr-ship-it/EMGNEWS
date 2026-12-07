@@ -3,7 +3,7 @@ main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
 [triggers]
-crons = ["*/15 * * * *", "0 */2 * * *"]
+crons = ["*/15 * * * *", "*/30 * * * *"]
 
 [[d1_databases]]
 binding = "DB"
