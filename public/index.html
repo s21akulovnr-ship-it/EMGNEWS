@@ -305,12 +305,6 @@
                         makeElement('span', 'sep', '|'),
                         makeElement('span', '', formatDate(item.published_at))
                     );
-                    if (section === 'bantiki' && Number.isFinite(Number(item.interest_score))) {
-                        meta.append(
-                            makeElement('span', 'sep', '|'),
-                            makeElement('span', 'score-badge', 'Интерес ' + item.interest_score + '/100')
-                        );
-                    }
                     const title = makeElement('a', 'title-link', item.title || 'Без заголовка');
                     const safeUrl = safeArticleUrl(item.source_url);
                     title.href = safeUrl || '#';
