@@ -383,16 +383,17 @@ export default {
     if (url.pathname === '/api/review-published-politics') {
       try {
         await ensureSchema(env);
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_revision_preview (news_id INTEGER PRIMARY KEY, source_url TEXT NOT NULL, original_title TEXT NOT NULL, original_content TEXT NOT NULL, new_title TEXT NOT NULL, new_content TEXT NOT NULL, source_text TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
         const afterId = Math.max(0, Number.parseInt(url.searchParams.get("after_id") || "0", 10) || 0);
         const limit = Math.min(3, Math.max(1, Number.parseInt(url.searchParams.get("limit") || "3", 10) || 3));
         const apply = url.searchParams.get("apply") === "1";
         if (apply && url.searchParams.get("confirm") !== "REVIEW-PUBLISHED-POLITICS") {
           return new Response(JSON.stringify({
             success: false,
-            error: "Для записи исправлений добавьте confirm=REVIEW-PUBLISHED-POLITICS. Без apply=1 endpoint работает в режиме предварительного просмотра."
+            error: "Для записи исправлений добавьте confirm=REVIEW-PUBLISHED-POLITICS. Сначала выполните предварительный просмотр без apply=1."
           }), { status: 400, headers: { "Content-Type": "application/json" } });
         }
-        if (!env.DEEPSEEK_API_KEY) throw new Error("Не задан DEEPSEEK_API_KEY");
+        if (!apply && !env.DEEPSEEK_API_KEY) throw new Error("Не задан DEEPSEEK_API_KEY");
         const rowsResult = await env.DB.prepare(
           "SELECT id,title,content,raw_title,source_url,source_name,category,published_at FROM news WHERE section='politics' AND processed=1 AND COALESCE(editorial_status,'published')='published' AND COALESCE(duplicate_of,0)=0 AND id>? ORDER BY id ASC LIMIT ?"
         ).bind(afterId, limit).all();
@@ -406,42 +407,54 @@ export default {
         for (const row of rows) {
           lastProcessedId = Number(row.id);
           const oldTitle = String(row.title || "");
+          const oldContent = String(row.content || "");
           try {
+            if (apply) {
+              const staged = await env.DB.prepare(
+                "SELECT source_url,original_title,original_content,new_title,new_content,source_text,created_at FROM politics_revision_preview WHERE news_id=?"
+              ).bind(row.id).first() as any;
+              const stagedAt = staged?.created_at ? new Date(String(staged.created_at).replace(" ", "T") + "Z").getTime() : 0;
+              const freshEnough = stagedAt > 0 && Date.now() - stagedAt <= 24 * 60 * 60 * 1000;
+              if (!staged || String(staged.source_url) !== String(row.source_url) || String(staged.original_title) !== oldTitle || String(staged.original_content) !== oldContent || !freshEnough) {
+                needsReview++;
+                results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "preview_missing_or_stale", error: "Нет актуального предварительно проверенного варианта для этой версии публикации. Сначала выполните preview." });
+                continue;
+              }
+              await env.DB.prepare(
+                "UPDATE news SET title=?,content=?,raw_content=?,last_reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND section='politics' AND processed=1 AND title=? AND content=?"
+              ).bind(staged.new_title, staged.new_content, staged.source_text, row.id, oldTitle, oldContent).run();
+              await env.DB.prepare("DELETE FROM politics_revision_preview WHERE news_id=?").bind(row.id).run();
+              updated++;
+              results.push({ id: row.id, source: row.source_name, status: "updated", old_title: oldTitle, new_title: staged.new_title, old_content: oldContent, new_content: staged.new_content });
+              continue;
+            }
+
             const sourceTitle = String(row.raw_title || row.title || "");
             const sourceText = await fetchFullArticleText(String(row.source_url || ""));
             if (!isSubstantiveSourceText(sourceTitle, sourceText)) {
               needsReview++;
+              await env.DB.prepare("DELETE FROM politics_revision_preview WHERE news_id=?").bind(row.id).run();
               results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "source_unavailable", error: "Не удалось получить полный содержательный текст оригинальной статьи; публикация оставлена без изменений." });
               continue;
             }
             const ai = await rewriteWithAI(sourceTitle, sourceText, env.DEEPSEEK_API_KEY, "news");
             if (!ai.success) {
               needsReview++;
+              await env.DB.prepare("DELETE FROM politics_revision_preview WHERE news_id=?").bind(row.id).run();
               results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "verification_error", error: ai.error || "Ошибка редакторской обработки; публикация оставлена без изменений." });
               continue;
             }
             if (!ai.publish || ai.section !== "politics") {
               needsReview++;
+              await env.DB.prepare("DELETE FROM politics_revision_preview WHERE news_id=?").bind(row.id).run();
               results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "not_approved", error: "После проверки материал не получил разрешение на публикацию в разделе «Политика»; прежняя версия сохранена." });
               continue;
             }
             approved++;
-            const item = {
-              id: row.id,
-              source: row.source_name,
-              status: apply ? "updated" : "ready_to_update",
-              old_title: oldTitle,
-              new_title: ai.title,
-              old_content: String(row.content || ""),
-              new_content: ai.text
-            };
-            if (apply) {
-              await env.DB.prepare(
-                "UPDATE news SET title=?,content=?,raw_content=?,last_reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND section='politics' AND processed=1 AND COALESCE(editorial_status,'published')='published'"
-              ).bind(ai.title, ai.text, sourceText, row.id).run();
-              updated++;
-            }
-            results.push(item);
+            await env.DB.prepare(
+              "INSERT INTO politics_revision_preview (news_id,source_url,original_title,original_content,new_title,new_content,source_text,created_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(news_id) DO UPDATE SET source_url=excluded.source_url,original_title=excluded.original_title,original_content=excluded.original_content,new_title=excluded.new_title,new_content=excluded.new_content,source_text=excluded.source_text,created_at=CURRENT_TIMESTAMP"
+            ).bind(row.id, row.source_url, oldTitle, oldContent, ai.title, ai.text, sourceText).run();
+            results.push({ id: row.id, source: row.source_name, status: "ready_to_update", old_title: oldTitle, new_title: ai.title, old_content: oldContent, new_content: ai.text });
           } catch (e: any) {
             needsReview++;
             results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "error", error: String(e?.message || e).slice(0, 700) + " Публикация оставлена без изменений." });
@@ -451,7 +464,7 @@ export default {
         return new Response(JSON.stringify({
           success: true,
           task: "review_published_politics",
-          mode: apply ? "applied" : "preview",
+          mode: apply ? "applied_staged_preview" : "preview_and_stage",
           batch_limit: limit,
           after_id: afterId,
           next_after_id: rows.length ? lastProcessedId : null,
