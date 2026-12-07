@@ -71,7 +71,7 @@ function hasPoliticalSignal(text: string): boolean {
 }
 
 function isPoliticsSource(sourceName: string): boolean {
-  return RSS_POLITICS.some(feed => feed.source === String(sourceName || ""));
+  return String(sourceName || "") === "РБК" || RSS_POLITICS.some(feed => feed.source === String(sourceName || ""));
 }
 
 function isBantikiSource(sourceName: string): boolean {
@@ -280,6 +280,19 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/collect-rbc') {
+      try {
+        const result = await collectRbcPolitics(env);
+        return new Response(JSON.stringify({ success: true, task: "rbc_politics_only", result }), {
+          headers: { "Content-Type": "application/json" }
+        });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/collect') {
       try {
         const results = await collectAndProcess(env);
@@ -481,6 +494,111 @@ async function processAfishaPages(env: Env) {
   }
   return summary;
 }
+// Отдельный сборщик политических публикаций РБК: читает рубрику сайта, а не RSS.
+async function collectRbcPolitics(env: Env) {
+  await ensureSchema(env);
+  const listingUrl = "https://www.rbc.ru/rubric/politics";
+  const response = await fetch(listingUrl, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+      "Accept": "text/html,application/xhtml+xml"
+    },
+    redirect: "follow"
+  });
+  if (!response.ok) throw new Error("РБК listing HTTP " + response.status);
+  const found: Array<{ url: string; title: string }> = [];
+  let current: { url: string; title: string } | null = null;
+  await new HTMLRewriter().on("a[href]", {
+    element(element: any) {
+      current = { url: element.getAttribute("href") || "", title: "" };
+      element.onEndTag(() => {
+        if (current) found.push({ url: current.url, title: current.title });
+        current = null;
+      });
+    },
+    text(chunk: any) {
+      if (current) current.title += chunk.text;
+    }
+  }).transform(response).text();
+
+  let added = 0, checked = 0, skipped = 0, aiErrors = 0, duplicates = 0;
+  const reasons = { invalid_url: 0, short_title: 0, already_in_db: 0, insufficient_text: 0, ai_rejected: 0, duplicate_story: 0 };
+  const seen = new Set<string>();
+  const base = new URL(listingUrl);
+  let attempts = 0;
+
+  for (const item of found) {
+    if (checked >= 10 || attempts >= 30) break;
+    let articleUrl = "";
+    try {
+      const parsedUrl = new URL(item.url, base);
+      if (parsedUrl.hostname !== "www.rbc.ru" || !/^\/(politics|world)\//.test(parsedUrl.pathname)) {
+        reasons.invalid_url++;
+        continue;
+      }
+      articleUrl = parsedUrl.origin + parsedUrl.pathname;
+    } catch (_) {
+      reasons.invalid_url++;
+      continue;
+    }
+    if (seen.has(articleUrl)) continue;
+    seen.add(articleUrl);
+
+    const title = String(item.title || "").replace(/\s+/g, " ").trim();
+    if (title.length < 18) { reasons.short_title++; continue; }
+    const exists = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(articleUrl).first();
+    if (exists) { skipped++; reasons.already_in_db++; continue; }
+
+    attempts++;
+    const sourceText = await fetchFullArticleText(articleUrl);
+    if (!isSubstantiveSourceText(title, sourceText)) {
+      skipped++;
+      reasons.insufficient_text++;
+      continue;
+    }
+
+    checked++;
+    if (!env.DEEPSEEK_API_KEY) { aiErrors++; continue; }
+    const ai = await rewriteWithAI(title, sourceText, env.DEEPSEEK_API_KEY, "news");
+    if (!ai.success) {
+      aiErrors++;
+      console.error("RBC AI error:", ai.error);
+      continue;
+    }
+    if (!ai.publish || ai.section !== "politics") {
+      skipped++;
+      reasons.ai_rejected++;
+      continue;
+    }
+
+    const recent = await env.DB.prepare(
+      "SELECT title, content FROM news WHERE section = 'politics' AND processed = 1 AND published_at >= ? ORDER BY published_at DESC LIMIT 250"
+    ).bind(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()).all();
+    if (isSameStory(ai.title, ai.text, recent.results || [])) {
+      duplicates++;
+      reasons.duplicate_story++;
+      continue;
+    }
+
+    await env.DB.prepare(
+      "INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'politics',?,1,'published')"
+    ).bind(ai.title, ai.text, title, sourceText, articleUrl, "РБК", ai.category, new Date().toISOString()).run();
+    added++;
+  }
+
+  return {
+    source: "РБК",
+    listing_url: listingUrl,
+    links_found: found.length,
+    checked,
+    added,
+    skipped,
+    duplicates,
+    aiErrors,
+    reasons
+  };
+}
+
 // Получаем текст самой статьи со страницы источника, если RSS содержит только короткий анонс.
 async function fetchFullArticleText(articleUrl: string): Promise<string> {
   try {
