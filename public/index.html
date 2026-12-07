@@ -222,9 +222,8 @@
         </div>
         <nav class="nav">
             <div class="nav-inner">
-                <a href="#" data-section="all" class="active">Все новости</a>
                 <a href="#" data-section="bantiki">Бантики</a>
-                <a href="#" data-section="politics">Политика</a>
+                <a href="#" data-section="politics" class="active">Политика</a>
                 <a href="#" data-section="afisha">Афиша</a>
                 <a href="#" data-section="social">Социальное</a>
                 <a href="#" data-section="international">Международное</a>
@@ -240,7 +239,7 @@
     </main>
 
     <script>
-        let currentSection = 'all';
+        let currentSection = 'politics';
         let requestNumber = 0;
         let nextOffset = 0;
         let isLoading = false;
