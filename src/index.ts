@@ -408,13 +408,13 @@ export default {
   },
 
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    // Политика — каждые 15 минут; «Бантики» — каждые 30 минут, по одной ленте за запуск.
+    // Политика — каждые 15 минут; «Бантики» — каждые 15 минут со сдвигом на 5 минут, по одной ленте за запуск.
     ctx.waitUntil((async () => {
       try {
         if (event.cron === "*/15 * * * *") {
           const result = await collectAllPoliticsSources(env);
           console.log("Scheduled politics collection completed", JSON.stringify(result));
-        } else if (event.cron === "*/30 * * * *") {
+        } else if (event.cron === "5-59/15 * * * *") {
           const result = await collectAndProcess(env, "bantiki");
           console.log("Scheduled bantiki collection completed", JSON.stringify(result));
         } else {
