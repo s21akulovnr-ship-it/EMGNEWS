@@ -420,9 +420,14 @@ export default {
                 results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "preview_missing_or_stale", error: "Нет актуального предварительно проверенного варианта для этой версии публикации. Сначала выполните preview." });
                 continue;
               }
-              await env.DB.prepare(
+              const updateResult = await env.DB.prepare(
                 "UPDATE news SET title=?,content=?,raw_content=?,last_reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND section='politics' AND processed=1 AND title=? AND content=?"
               ).bind(staged.new_title, staged.new_content, staged.source_text, row.id, oldTitle, oldContent).run();
+              if (!Number(updateResult.meta?.changes || 0)) {
+                needsReview++;
+                results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "concurrent_change", error: "Публикация изменилась после предварительной проверки; автоматическое обновление отменено." });
+                continue;
+              }
               await env.DB.prepare("DELETE FROM politics_revision_preview WHERE news_id=?").bind(row.id).run();
               updated++;
               results.push({ id: row.id, source: row.source_name, status: "updated", old_title: oldTitle, new_title: staged.new_title, old_content: oldContent, new_content: staged.new_content });
