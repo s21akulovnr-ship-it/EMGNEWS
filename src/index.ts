@@ -296,6 +296,38 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/delete-politics-news') {
+      try {
+        if (url.searchParams.get('confirm') !== 'DELETE-POLITICS-NEWS') {
+          return new Response(JSON.stringify({ success: false, error: "Добавьте confirm=DELETE-POLITICS-NEWS" }), {
+            status: 400, headers: { "Content-Type": "application/json" }
+          });
+        }
+        const sourceUrls = url.searchParams.getAll('url').filter(Boolean);
+        if (sourceUrls.length === 0 || sourceUrls.length > 10) {
+          return new Response(JSON.stringify({ success: false, error: "Передайте от 1 до 10 точных URL через параметр url" }), {
+            status: 400, headers: { "Content-Type": "application/json" }
+          });
+        }
+        const statements = sourceUrls.map(sourceUrl =>
+          env.DB.prepare("DELETE FROM news WHERE section = 'politics' AND source_url = ?").bind(sourceUrl)
+        );
+        const results = await env.DB.batch(statements);
+        const deleted = results.reduce((sum, result) => sum + Number(result.meta?.changes || 0), 0);
+        return new Response(JSON.stringify({
+          success: true,
+          task: "delete_selected_politics_news",
+          requested: sourceUrls.length,
+          deleted,
+          urls: sourceUrls
+        }), { headers: { "Content-Type": "application/json" } });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/reset-all-news') {
       try {
         if (url.searchParams.get('confirm') !== 'RESET-ALL-NEWS') {
