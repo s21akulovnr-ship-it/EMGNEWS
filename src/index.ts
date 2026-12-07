@@ -521,7 +521,7 @@ async function collectRbcPolitics(env: Env) {
       current = { url: href, title: "" };
       element.onEndTag(() => {
         if (current) {
-          const title = current.title.replace(/\\s+/g, " ").trim();
+          const title = current.title.replace(/\s+/g, " ").trim();
           if (title.length >= 18) found.push({ url: current.url, title });
         }
         current = null;
@@ -627,18 +627,18 @@ async function fetchRbcArticle(articleUrl: string): Promise<{ text: string; publ
     const html = await response.text();
 
     const dateCandidates: string[] = [];
-    const metaTags = html.match(/<meta\\b[^>]*>/gi) || [];
+    const metaTags = html.match(/<meta\b[^>]*>/gi) || [];
     for (const tag of metaTags) {
       const property = tag.match(/(?:property|name)=["']([^"']+)["']/i)?.[1]?.toLowerCase() || "";
       const content = tag.match(/content=["']([^"']+)["']/i)?.[1] || "";
       if (content && ["article:published_time", "datepublished", "date"].includes(property)) dateCandidates.push(content);
     }
-    const jsonDates = html.match(/"datePublished"\\s*:\\s*"([^"]+)"/gi) || [];
+    const jsonDates = html.match(/"datePublished"\s*:\s*"([^"]+)"/gi) || [];
     for (const match of jsonDates) {
-      const value = match.match(/"datePublished"\\s*:\\s*"([^"]+)"/i)?.[1];
+      const value = match.match(/"datePublished"\s*:\s*"([^"]+)"/i)?.[1];
       if (value) dateCandidates.push(value);
     }
-    const timeTags = html.match(/<time\\b[^>]*>/gi) || [];
+    const timeTags = html.match(/<time\b[^>]*>/gi) || [];
     for (const tag of timeTags) {
       const value = tag.match(/datetime=["']([^"']+)["']/i)?.[1];
       if (value) dateCandidates.push(value);
@@ -676,7 +676,7 @@ async function fetchRbcArticle(articleUrl: string): Promise<{ text: string; publ
         })
         .transform(new Response(html))
         .text();
-      return value.replace(/\\s+/g, " ").trim();
+      return value.replace(/\s+/g, " ").trim();
     };
 
     let articleText = await extract("article");
