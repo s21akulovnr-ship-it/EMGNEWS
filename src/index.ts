@@ -728,7 +728,29 @@ async function verifyPoliticalCopy(title: string, content: string, sourceText: s
     const sentence = String(claim?.sentence || "").trim();
     const evidence = String(claim?.evidence || "").trim();
     if (claim?.supported !== true || normalize(sentence) !== normalize(sentences[i]) || !evidence || !source.includes(normalize(evidence))) {
-      throw new Error("Political fact-check: предложение " + (i + 1) + " не прошло проверку по тексту оригинала");
+      // Диагностика без дополнительных AI-запросов: сохраняем проблемное предложение,
+      // цитату, которую предложил фактчекер, и ближайший фрагмент исходной статьи.
+      const normalizedSentence = normalize(sentence || sentences[i]);
+      const sourceLower = sourceText.toLowerCase();
+      const anchors = (normalizedSentence.match(/[\\p{L}\\p{N}]{5,}/gu) || []).sort((a, b) => b.length - a.length);
+      let excerptAt = -1;
+      for (const anchor of anchors) {
+        excerptAt = sourceLower.indexOf(anchor.replace(/ё/g, "е"));
+        if (excerptAt >= 0) break;
+      }
+      const sourceExcerpt = excerptAt >= 0
+        ? sourceText.slice(Math.max(0, excerptAt - 100), Math.min(sourceText.length, excerptAt + 180)).replace(/\\s+/g, " ").trim()
+        : sourceText.slice(0, 220).replace(/\\s+/g, " ").trim();
+      const diagnostic = {
+        sentence: String(sentences[i] || "").slice(0, 220),
+        factchecker_sentence: sentence.slice(0, 180),
+        evidence: evidence.slice(0, 180),
+        supported: claim?.supported === true,
+        sentence_match: normalize(sentence) === normalize(sentences[i]),
+        evidence_found_in_source: !!evidence && source.includes(normalize(evidence)),
+        source_excerpt: sourceExcerpt.slice(0, 220)
+      };
+      throw new Error("Political fact-check: предложение " + (i + 1) + " не прошло проверку. Диагностика: " + JSON.stringify(diagnostic));
     }
   }
   if (/других подробност|иных подробност|не уточня(?:ется|ют)|неизвестно|подробност.{0,30}не привод/i.test(finalTitle + " " + finalContent)) {
