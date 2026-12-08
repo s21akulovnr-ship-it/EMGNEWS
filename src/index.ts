@@ -990,12 +990,7 @@ async function collectAllPoliticsSources(env: Env) {
   candidates.length = 0;
   candidates.push(...selectedCandidates);
 
-  // Переводим просроченные необработанные материалы в expired и сразу удаляем
-  // их из очереди: они больше не участвуют в оценке и публикации.
-  const queueExpiryCutoff = new Date(now - 24 * 60 * 60 * 1000).toISOString();
-  await env.DB.prepare("UPDATE politics_queue SET status='expired',last_error='Старше допустимого окна публикации (24 часа)',updated_at=CURRENT_TIMESTAMP WHERE status='pending' AND published_at IS NOT NULL AND published_at < ?").bind(queueExpiryCutoff).run();
-  const expiredCleanup = await env.DB.prepare("DELETE FROM politics_queue WHERE status='expired' OR (published_at IS NOT NULL AND published_at < ?)").bind(queueExpiryCutoff).run();
-  const expiredDeleted = Number(expiredCleanup.meta?.changes || 0);
+  // Старую очередь не обслуживаем и не изменяем: этапы работают только с batch_id текущего сбора.
 
   const dedupSince = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
   const existingResult = await env.DB.prepare("SELECT title,content FROM news WHERE section='politics' AND processed=1 AND duplicate_of IS NULL AND published_at>=? ORDER BY published_at DESC LIMIT 500").bind(dedupSince).all();
@@ -1024,9 +1019,8 @@ async function collectAllPoliticsSources(env: Env) {
     unique.push(c);
   }
 
-  const backlogBeforeIntake = await env.DB.prepare("SELECT COUNT(*) AS count FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NULL").first() as any;
-  const intakeBacklog = Number(backlogBeforeIntake?.count || 0);
   const INTAKE_LIMIT = 3;
+  unique.sort((a, b) => b.publishedMs - a.publishedMs);
   const intakeCandidates = unique.slice(0, INTAKE_LIMIT);
   const deferredByBackpressure = Math.max(0, unique.length - intakeCandidates.length);
   if (intakeCandidates.length) {
