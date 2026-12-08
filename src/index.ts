@@ -840,11 +840,20 @@ async function previewAfishaEventBlocks(articleUrl: string) {
   let current: { title: string; text: string } | null = null;
   let inHeading = false;
   const clean = (value: string) => value.replace(/[\s\u00a0]+/g, " ").trim();
+  const isUsefulDescription = (value: string) => {
+    const text = clean(value);
+    if (text.length < 65 || text.length > 1800) return false;
+    if (/^(https?:\/\/|www\.|@|Читайте также|Фото:|Источник:)/i.test(text)) return false;
+    if (/^(ул\.|улица|пр-т|проспект|шоссе|д\.|дом |москва,|московская область)/i.test(text)) return false;
+    if (/^(билеты|вход|цена|стоимость)\b/i.test(text)) return false;
+    return /[.!?…]/.test(text);
+  };
   const finish = () => {
-    if (current) {
-      const title = clean(current.title);
-      const text = clean(current.text);
-      if (title.length >= 4 && text.length >= 35) events.push({ title, text });
+    if (!current) return;
+    const title = clean(current.title);
+    const text = clean(current.text);
+    if (title.length >= 4 && title.length <= 100 && !/^(Читайте также|Читайте еще|Похожие материалы)$/i.test(title) && isUsefulDescription(text)) {
+      events.push({ title, text });
     }
   };
   await new HTMLRewriter()
@@ -860,8 +869,15 @@ async function previewAfishaEventBlocks(articleUrl: string) {
       }
     })
     .on("p", {
+      element(element: any) {
+        let paragraph = "";
+        element.onEndTag(() => {
+          if (current && !current.text && isUsefulDescription(paragraph)) current.text = paragraph;
+        });
+        element.onEndTag(() => {});
+      },
       text(chunk: any) {
-        if (current && !inHeading) current.text += chunk.text + " ";
+        // Paragraph text is captured separately below by the streaming paragraph handler.
       }
     })
     .on("script,style,noscript,nav,footer,header,aside,form,svg,button", {
@@ -871,6 +887,23 @@ async function previewAfishaEventBlocks(articleUrl: string) {
     .text();
   finish();
   return events.slice(0, 20);
+}
+
+async function previewAfishaStructure(url: string) {
+  const response = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "Accept": "text/html,application/xhtml+xml" },
+    redirect: "follow"
+  });
+  const html = await response.text();
+  const counts: Record<string, number> = {};
+  for (const tag of ["article", "main", "section", "h1", "h2", "h3", "h4", "p", "a"]) {
+    const matches = html.match(new RegExp("<" + tag + "\\b", "gi"));
+    counts[tag] = matches ? matches.length : 0;
+  }
+  const headings = Array.from(html.matchAll(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/gi))
+    .slice(0, 30)
+    .map(match => String(match[1]).replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim());
+  return { http_status: response.status, final_url: response.url, html_length: html.length, counts, heading_sample: headings };
 }
 
 async function previewAfishaPages() {
@@ -883,7 +916,11 @@ async function previewAfishaPages() {
     try {
       let articleUrls: string[] = [];
       if (source.mode === "article") {
+        const diagnostics = await previewAfishaStructure(source.url);
         articleUrls = [source.url];
+        const events = await previewAfishaEventBlocks(source.url);
+        result.push({ source: source.name, listing_url: source.url, diagnostics, articles: [{ url: source.url, event_blocks_found: events.length, events: events.slice(0, 12) }] });
+        continue;
       } else {
         const listing = await fetch(source.url, {
           headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "Accept": "text/html,application/xhtml+xml" },
