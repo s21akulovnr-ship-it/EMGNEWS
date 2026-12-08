@@ -189,6 +189,36 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/politics-status') {
+      try {
+        // Только чтение: endpoint не запускает сбор и не меняет очередь.
+        const counts = await env.DB.prepare(
+          "SELECT status, COUNT(*) AS count, SUM(CASE WHEN priority_score IS NULL THEN 1 ELSE 0 END) AS unscored FROM politics_queue GROUP BY status ORDER BY status"
+        ).all();
+        const recentErrors = await env.DB.prepare(
+          "SELECT id, source_name, raw_title, status, attempts, priority_score, last_error, updated_at FROM politics_queue WHERE last_error IS NOT NULL AND last_error <> '' ORDER BY updated_at DESC, id DESC LIMIT 10"
+        ).all();
+        const latest = await env.DB.prepare(
+          "SELECT id, source_name, raw_title, status, attempts, priority_score, updated_at FROM politics_queue ORDER BY updated_at DESC, id DESC LIMIT 5"
+        ).all();
+        return new Response(JSON.stringify({
+          success: true,
+          task: "politics_queue_status_read_only",
+          read_only: true,
+          counts: counts.results || [],
+          recent_errors: recentErrors.results || [],
+          latest_queue_items: latest.results || []
+        }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+      } catch (e: any) {
+        return new Response(JSON.stringify({
+          success: false,
+          read_only: true,
+          error: String(e.message || e),
+          hint: "Если таблица politics_queue ещё не создана, политический сборщик ещё не дошёл до её инициализации."
+        }), { status: 500, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+      }
+    }
+
     if (url.pathname === '/api/test-ai') {
       try {
         const apiKey = env.DEEPSEEK_API_KEY;
