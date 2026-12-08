@@ -731,7 +731,7 @@ async function verifyPoliticalCopy(title: string, content: string, sourceText: s
       // Диагностика без дополнительных AI-запросов: сохраняем проблемное предложение,
       // цитату, которую предложил фактчекер, и ближайший фрагмент исходной статьи.
       const normalizedSentence = normalize(sentence || sentences[i]);
-      const sourceLower = sourceText.toLowerCase();
+      const sourceLower = sourceText.toLowerCase().replace(/ё/g, "е");
       const anchors = (normalizedSentence.match(/[\\p{L}\\p{N}]{5,}/gu) || []).sort((a, b) => b.length - a.length);
       let excerptAt = -1;
       for (const anchor of anchors) {
