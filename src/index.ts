@@ -870,14 +870,13 @@ async function previewAfishaEventBlocks(articleUrl: string) {
     })
     .on("p", {
       element(element: any) {
-        let paragraph = "";
+        let paragraphText = "";
         element.onEndTag(() => {
-          if (current && !current.text && isUsefulDescription(paragraph)) current.text = paragraph;
+          if (current && !current.text && isUsefulDescription(paragraphText)) current.text = paragraphText;
         });
-        element.onEndTag(() => {});
       },
       text(chunk: any) {
-        // Paragraph text is captured separately below by the streaming paragraph handler.
+        // Keep each paragraph isolated so addresses, ticket links and captions are not merged into the description.
       }
     })
     .on("script,style,noscript,nav,footer,header,aside,form,svg,button", {
