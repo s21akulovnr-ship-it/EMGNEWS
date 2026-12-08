@@ -258,6 +258,19 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/afisha-city-demo-publish') {
+      try {
+        const result = await publishTheCityAfishaPreview(env);
+        return new Response(JSON.stringify({ success: true, task: "afisha_city_demo_publish", result }), {
+          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+        });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: String(e?.message || e) }), {
+          status: 500, headers: { "Content-Type": "application/json; charset=utf-8" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/collect-afisha') {
       try {
         if (AFISHA_COLLECTION_PAUSED) {
@@ -1106,6 +1119,63 @@ async function previewAfishaPages(testWeekend?: string) {
     kpRssProbe = { url: "https://www.kp.ru/rss/allsections.xml", error: String(error?.message || error) };
   }
   return { sources: result, kp_rss_probe: kpRssProbe };
+}
+
+async function publishTheCityAfishaPreview(env: Env) {
+  await ensureSchema(env);
+  const listingUrl = "https://thecity.m24.ru/air";
+  const listing = await fetch(listingUrl, {
+    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "Accept": "text/html,application/xhtml+xml" },
+    redirect: "follow"
+  });
+  if (!listing.ok) throw new Error("The City listing HTTP " + listing.status);
+
+  const articleUrls: string[] = [];
+  const base = new URL(listingUrl);
+  await new HTMLRewriter().on("a[href]", {
+    element(element: any) {
+      const href = element.getAttribute("href") || "";
+      try {
+        const parsed = new URL(href, base);
+        if (parsed.hostname === base.hostname && parsed.pathname.startsWith("/articles/")) {
+          const normalized = parsed.origin + parsed.pathname;
+          if (!articleUrls.includes(normalized)) articleUrls.push(normalized);
+        }
+      } catch (_) {}
+    }
+  }).transform(listing).text();
+
+  const summary: any = { source: "The City", listing_url: listingUrl, articles_checked: 0, events_found: 0, inserted: 0, already_present: 0, events: [] };
+  for (const articleUrl of articleUrls.slice(0, 2)) {
+    const events = await previewAfishaEventBlocks(articleUrl);
+    summary.articles_checked++;
+    summary.events_found += events.length;
+    for (const event of events) {
+      const clean = (value: string) => String(value || "").replace(/[\\s\\u00a0]+/g, " ").trim();
+      const title = clean(event.title).slice(0, 99);
+      const rawText = clean(event.text);
+      if (!title || !rawText) continue;
+      const maxBodyLength = Math.max(0, 100 - title.length - 1);
+      let content = rawText.slice(0, maxBodyLength);
+      if (content.length < rawText.length && content.length > 0) {
+        const lastSpace = content.lastIndexOf(" ");
+        if (lastSpace > Math.min(35, content.length - 1)) content = content.slice(0, lastSpace);
+      }
+      const sourceUrl = articleUrl + "#event=" + encodeURIComponent(title.toLowerCase().replace(/\\s+/g, "-"));
+      const exists = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(sourceUrl).first();
+      if (exists) {
+        summary.already_present++;
+        summary.events.push({ title, status: "already_present" });
+        continue;
+      }
+      await env.DB.prepare(
+        "INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'afisha',?,1,'published')"
+      ).bind(title, content, title, rawText, sourceUrl, "The City", "Культура", new Date().toISOString()).run();
+      summary.inserted++;
+      summary.events.push({ title, content, total_characters: title.length + (content ? 1 + content.length : 0), source_url: sourceUrl, status: "inserted" });
+    }
+  }
+  return summary;
 }
 
 async function processAfishaPages(env: Env) {
