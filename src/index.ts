@@ -70,6 +70,18 @@ function hasPoliticalSignal(text: string): boolean {
   return signals.some(signal => value.includes(signal));
 }
 
+function hasRussiaReference(text: string): boolean {
+  const value = String(text || "").toLowerCase().replace(/ё/g, "е");
+  const markers = [
+    "росси", "россий", "рф", "российской федерац", "российскую федерац",
+    "путин", "кремл", "москва", "лавров", "песков", "мишустин",
+    "мид россии", "минобороны россии", "госдума", "совет федерации",
+    "росгвард", "центробанк россии", "банк россии", "российский парламент",
+    "российские власти", "российское правительств", "российский президент"
+  ];
+  return markers.some(marker => value.includes(marker));
+}
+
 function isPoliticsSource(sourceName: string): boolean {
   return String(sourceName || "") === "РБК" || RSS_POLITICS.some(feed => feed.source === String(sourceName || ""));
 }
@@ -771,7 +783,7 @@ async function rewriteWithAI(title: string, sourceText: string, apiKey: string, 
 Если исходник не содержит достаточно конкретных фактов для самостоятельной новости, верни publish=false. Не пытайся его дополнять.
 Выбери category строго из списка: Политика, Экономика, Общество, Международное, Культура, Наука, Технологии, Космос, Удивительное, Спорт, Происшествия, Авто, Туризм, Здоровье.
 СНАЧАЛА определи редакционную пригодность и раздел. Это два разных решения.
-section="politics" — если главная тема: политика, государственное управление, действия государственных органов, официальные заявления политиков/чиновников, дипломатия, международные отношения, санкции, выборы, законы, политические конфликты.
+section="politics" — если главная тема: политика, государственное управление, действия российских государственных органов, официальные заявления российских политиков/чиновников, внутренняя политика России, а также политические события других стран, если в новости прямо упоминается Россия или российская сторона.\nsection="international" — если главная тема: политика, государственное управление, дипломатия, выборы, санкции или международные отношения других стран, но в заголовке и теле новости нет упоминаний России, российских властей или российских представителей. Такие материалы публикуй в «Международном», а не в «Политике».
 section="bantiki" — ТОЛЬКО если это достоверная необычная, удивительная, забавная или познавательная история, вызывающая эффект «Ничего себе!». Подходят: научные открытия и достоверные археологические загадки; необычные явления природы и истории животных; культура и история с неожиданным сюжетом; технологии и изобретения; необычные человеческие истории; забавные случаи, ошибки и совпадения; необычные инициативы жителей, самоорганизация и социальные проекты; нестандартные городские инициативы, если сама история действительно необычна.
 Материалы, которые не относятся ни к политике, ни к «Бантикам», не публикуй: верни section="review" и publish=false.
 section="review" и publish=false — если исходника недостаточно, факты нельзя надёжно изложить или материал вообще не является пригодной новостью. Не отправляй такую запись в публичные разделы.
@@ -785,7 +797,7 @@ section="review" и publish=false — если исходника недоста
 Если section="bantiki", дополнительно оцени ИНТЕРЕСНОСТЬ материала по шкале 0–100: необычность и оригинальность — 0–25; интерес широкой аудитории — 0–20; значимость открытия/события — 0–20; эффект удивления и любопытства — 0–15; новизна информации — 0–10; качество и полнота исходного материала — 0–10. Сумма interest_score должна точно равняться сумме шести чисел в interest_breakdown. Оценивай фактическое содержание, а не громкость заголовка и не известность источника. Если материал не заслуживает раздела "bantiki", укажи другой section и interest_score=0.
 Для разделов кроме "bantiki" укажи interest_score=0 и все значения interest_breakdown=0.
 Верни ТОЛЬКО корректный JSON без Markdown и пояснений:
-{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics, bantiki или review","publish":true или false,"interest_score":0,"interest_breakdown":{"originality":0,"audience_interest":0,"significance":0,"surprise":0,"novelty":0,"source_quality":0}}
+{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics, international, bantiki или review","publish":true или false,"interest_score":0,"interest_breakdown":{"originality":0,"audience_interest":0,"significance":0,"surprise":0,"novelty":0,"source_quality":0}}
 Заголовок источника:
 ${title}
 Полный текст источника:
@@ -1496,7 +1508,7 @@ async function scorePoliticsBatch(env: Env) {
   const input = rows.map(row => ({ id: Number(row.id), source: String(row.source_name||""), date: String(row.published_at||""), title: String(row.raw_title||"").slice(0,350), teaser: String(row.raw_content||"").slice(0,500) }));
   const prompt = [
     "Ты — выпускающий редактор политической новостной ленты. Оцени важность материалов по политической и общественной значимости, масштабу последствий, срочности, новизне и конкретности фактов. Источник не даёт бонуса. Не выдумывай подробности.",
-    "Поставь целое число 0–100. 90–100 — исключительная важность; 75–89 — высокая; 60–74 — заметная; 40–59 — обычная; 0–39 — низкая. Верни каждый id ровно один раз. Только JSON: {\"items\":[{\"id\":123,\"score\":87,\"reason\":\"...\"}]}",
+    "Поставь целое число 0–100. 90–100 — исключительная важность; 75–89 — высокая; 50–74 — заметная и достойная приоритетного рассмотрения; 35–49 — обычная, но заслуживающая внимания при конкретных фактах; 0–34 — низкая. Не занижай оценку только потому, что событие касается одной страны или имеет региональный масштаб. Верни каждый id ровно один раз. Только JSON: {\"items\":[{\"id\":123,\"score\":87,\"reason\":\"...\"}]}",
     "Материалы:\n"+JSON.stringify(input)
   ].join("\n");
   const response=await fetch("https://api.deepseek.com/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+env.DEEPSEEK_API_KEY},body:JSON.stringify({model:"deepseek-flash",thinking:{type:"disabled"},messages:[{role:"user",content:prompt}],temperature:0.1,max_tokens:2500})});
@@ -1521,21 +1533,23 @@ async function publishPoliticsBatch(env: Env) {
       if(!isSubstantiveSourceText(String(row.raw_title),sourceText)) throw new Error("Не удалось получить содержательный текст статьи");
       const ai=await rewriteWithAI(String(row.raw_title),sourceText,env.DEEPSEEK_API_KEY,"news");
       if(!ai.success) throw new Error(String(ai.error||"Ошибка AI"));
-      if(!ai.publish||ai.section!=="politics"){
+      if(!ai.publish||!["politics","international"].includes(ai.section)){
         const reason = !ai.publish ? "AI отклонил материал (publish=false)" : "AI определил раздел: " + String(ai.section || "не указан");
         await env.DB.prepare("UPDATE politics_fresh_queue SET status='rejected',last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(reason,row.id,row.batch_id).run(); rejected++; details.push({title:row.raw_title,status:"rejected",reason}); continue;
       }
+      // Зарубежная политика без упоминания России публикуется в «Международном».
+      const targetSection = hasRussiaReference(String(row.raw_title||"") + " " + sourceText) ? "politics" : "international";
       const checked=await verifyPoliticalCopy(ai.title,ai.text,sourceText,env.DEEPSEEK_API_KEY);
       if(!checked.publish){
         const reason = "Материал не прошёл независимую проверку фактов";
         await env.DB.prepare("UPDATE politics_fresh_queue SET status='rejected',last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(reason,row.id,row.batch_id).run(); rejected++; details.push({title:row.raw_title,status:"rejected",reason}); continue;
       }
-      const recent=await env.DB.prepare("SELECT title,content FROM news WHERE section='politics' AND processed=1 AND duplicate_of IS NULL AND published_at>=? ORDER BY published_at DESC LIMIT 100").bind(new Date(Date.now()-14*86400000).toISOString()).all();
+      const recent=await env.DB.prepare("SELECT title,content FROM news WHERE section=? AND processed=1 AND duplicate_of IS NULL AND published_at>=? ORDER BY published_at DESC LIMIT 100").bind(targetSection,new Date(Date.now()-14*86400000).toISOString()).all();
       if(isSamePoliticsStory(checked.title,checked.content,recent.results||[])){
         await env.DB.prepare("UPDATE politics_fresh_queue SET status='duplicate',last_error='Дубликат после редакторской обработки',updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(row.id,row.batch_id).run(); continue;
       }
       await env.DB.batch([
-        env.DB.prepare("INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'politics',?,1,'published')").bind(checked.title,checked.content,row.raw_title,sourceText,row.source_url,row.source_name,ai.category,row.published_at||new Date().toISOString()),
+        env.DB.prepare("INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,?,?,1,'published')").bind(checked.title,checked.content,row.raw_title,sourceText,row.source_url,row.source_name,ai.category,targetSection,row.published_at||new Date().toISOString()),
         env.DB.prepare("UPDATE politics_fresh_queue SET status='published',raw_content=?,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(sourceText,row.id,row.batch_id)
       ]);
       published++;
