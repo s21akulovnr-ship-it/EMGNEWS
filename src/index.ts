@@ -546,22 +546,17 @@ export default {
       }
     }
 
-    if (url.pathname === '/api/collect') {
+    const politicsStageRoutes: Record<string, () => Promise<any>> = {
+      "/api/collect": () => collectAllPoliticsSources(env),
+      "/api/score-politics": () => scorePoliticsBatch(env),
+      "/api/publish-politics": () => publishPoliticsBatch(env)
+    };
+    if (politicsStageRoutes[url.pathname]) {
       try {
-        // Политика запускается отдельно: не объединяем тяжёлый политический конвейер
-        // со сбором «Бантиков», чтобы не превышать лимиты ресурсов Worker.
-        const politics = await collectAllPoliticsSources(env);
-        return new Response(JSON.stringify({
-          success: true,
-          task: "politics_collection_only",
-          results: { politics, bantiki: "paused_use_api_collect_bantiki" }
-        }), {
-          headers: { "Content-Type": "application/json" }
-        });
+        const result = await politicsStageRoutes[url.pathname]();
+        return new Response(JSON.stringify({ success: true, result }), { headers: { "Content-Type": "application/json" } });
       } catch (e: any) {
-        return new Response(JSON.stringify({ success: false, error: e.message }), {
-          status: 500, headers: { "Content-Type": "application/json" }
-        });
+        return new Response(JSON.stringify({ success: false, error: e.message }), { status: 500, headers: { "Content-Type": "application/json" } });
       }
     }
 
@@ -580,6 +575,12 @@ export default {
           const result = await collectAllPoliticsSources(env);
           console.log("Scheduled politics collection completed", JSON.stringify(result));
         } else if (event.cron === "5-59/15 * * * *") {
+          const result = await scorePoliticsBatch(env);
+          console.log("Scheduled politics scoring completed", JSON.stringify(result));
+        } else if (event.cron === "10-59/15 * * * *") {
+          const result = await publishPoliticsBatch(env);
+          console.log("Scheduled politics publishing completed", JSON.stringify(result));
+        } else if (event.cron === "2-56/15 * * * *") {
           const result = await collectAndProcess(env, "bantiki");
           console.log("Scheduled bantiki collection completed", JSON.stringify(result));
         } else {
@@ -874,8 +875,10 @@ async function processAfishaPages(env: Env) {
 async function collectAllPoliticsSources(env: Env) {
   await ensureSchema(env);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, source_url TEXT NOT NULL UNIQUE, source_name TEXT NOT NULL, raw_title TEXT NOT NULL, raw_content TEXT DEFAULT '', published_at TEXT, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-  for (const sql of ["ALTER TABLE politics_queue ADD COLUMN priority_score INTEGER DEFAULT NULL","ALTER TABLE politics_queue ADD COLUMN priority_reason TEXT DEFAULT NULL","ALTER TABLE politics_queue ADD COLUMN scored_at TEXT DEFAULT NULL","ALTER TABLE politics_queue ADD COLUMN score_version TEXT DEFAULT NULL"]) { try { await env.DB.prepare(sql).run(); } catch (_) {} }
+  for (const sql of ["ALTER TABLE politics_queue ADD COLUMN priority_score INTEGER DEFAULT NULL","ALTER TABLE politics_queue ADD COLUMN priority_reason TEXT DEFAULT NULL","ALTER TABLE politics_queue ADD COLUMN scored_at TEXT DEFAULT NULL","ALTER TABLE politics_queue ADD COLUMN score_version TEXT DEFAULT NULL","ALTER TABLE politics_queue ADD COLUMN batch_id TEXT DEFAULT NULL"]) { try { await env.DB.prepare(sql).run(); } catch (_) {} }
 
+  const batchId = new Date().toISOString();
+  await env.DB.prepare("INSERT INTO collection_state (key,value,updated_at) VALUES ('politics_active_batch',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(batchId).run();
   const sources = [];
   const candidates = [];
   const now = Date.now();
@@ -883,7 +886,7 @@ async function collectAllPoliticsSources(env: Env) {
   const since3h = now - 3 * 60 * 60 * 1000;
   const resetState = await env.DB.prepare("SELECT value FROM collection_state WHERE key='politics_reset_at'").first() as any;
   const resetAtMs = resetState?.value ? new Date(String(resetState.value)).getTime() : 0;
-  const effectiveSince3h = Math.max(since3h, Number.isFinite(resetAtMs) ? resetAtMs : 0);
+  const effectiveSince3h = Math.max(since1h, Number.isFinite(resetAtMs) ? resetAtMs : 0);
   const cleanXml = (v: string) => String(v || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   const trackDate = (stat: any, dateMs: number) => {
     stat.dates_parsed++;
@@ -982,8 +985,8 @@ async function collectAllPoliticsSources(env: Env) {
   // Основное окно — 1 час. Если в нём меньше 15 кандидатов,
   // расширяем поиск максимум до 3 часов; после ручного сброса старые материалы не берём.
   const fresh1hCount = candidates.filter(c => c.publishedMs >= since1h).length;
-  const searchWindowHours = fresh1hCount >= 15 ? 1 : 3;
-  const selectedCandidates = candidates.filter(c => c.publishedMs >= Math.max(searchWindowHours === 1 ? since1h : since3h, Number.isFinite(resetAtMs) ? resetAtMs : 0) && c.publishedMs <= now + 60 * 60 * 1000);
+  const searchWindowHours = 1;
+  const selectedCandidates = candidates.filter(c => c.publishedMs >= Math.max(since1h, Number.isFinite(resetAtMs) ? resetAtMs : 0) && c.publishedMs <= now + 60 * 60 * 1000);
   candidates.length = 0;
   candidates.push(...selectedCandidates);
 
@@ -999,8 +1002,7 @@ async function collectAllPoliticsSources(env: Env) {
   const existing = existingResult.results || [];
   // Важно: проверяем не только опубликованные новости, но и все уже находящиеся в очереди истории.
   // Иначе одинаковая новость с другого RSS, пришедшая в следующем Cron-запуске, попадёт в очередь повторно.
-  const queuedStoriesResult = await env.DB.prepare("SELECT raw_title AS title,raw_content AS content FROM politics_queue WHERE created_at>=? AND status IN ('pending','published','duplicate') ORDER BY id DESC LIMIT 1000").bind(dedupSince).all();
-  const knownStories = [...existing, ...(queuedStoriesResult.results || [])];
+  const knownStories = [...existing];
   const unique: any[] = [];
   let exactDuplicates = 0, storyDuplicates = 0, queued = 0, alreadyQueued = 0;
 
@@ -1010,9 +1012,7 @@ async function collectAllPoliticsSources(env: Env) {
   const knownNewsRows = candidateUrls.length
     ? await env.DB.prepare("SELECT source_url FROM news WHERE source_url IN (" + urlPlaceholders + ")").bind(...candidateUrls).all()
     : { results: [] as any[] };
-  const knownQueueRows = candidateUrls.length
-    ? await env.DB.prepare("SELECT source_url FROM politics_queue WHERE source_url IN (" + urlPlaceholders + ")").bind(...candidateUrls).all()
-    : { results: [] as any[] };
+  const knownQueueRows = { results: [] as any[] };
   const knownNewsUrls = new Set((knownNewsRows.results || []).map((row: any) => String(row.source_url)));
   const knownQueueUrls = new Set((knownQueueRows.results || []).map((row: any) => String(row.source_url)));
 
@@ -1026,19 +1026,26 @@ async function collectAllPoliticsSources(env: Env) {
 
   const backlogBeforeIntake = await env.DB.prepare("SELECT COUNT(*) AS count FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NULL").first() as any;
   const intakeBacklog = Number(backlogBeforeIntake?.count || 0);
-  const INTAKE_LIMIT = intakeBacklog >= 30 ? 10 : 30;
+  const INTAKE_LIMIT = 10;
   const intakeCandidates = unique.slice(0, INTAKE_LIMIT);
   const deferredByBackpressure = Math.max(0, unique.length - intakeCandidates.length);
   if (intakeCandidates.length) {
     const insertStatements = intakeCandidates.map(c =>
-      env.DB.prepare("INSERT OR IGNORE INTO politics_queue (source_url,source_name,raw_title,raw_content,published_at,status) VALUES (?,?,?,?,?,'pending')")
-        .bind(c.url, c.source, c.title, c.text, c.publishedAt)
+      env.DB.prepare("INSERT OR IGNORE INTO politics_queue (source_url,source_name,raw_title,raw_content,published_at,status,batch_id) VALUES (?,?,?,?,?,'pending',?)")
+        .bind(c.url, c.source, c.title, c.text, c.publishedAt, batchId)
     );
     const insertResults = await env.DB.batch(insertStatements);
     for (const result of insertResults) {
       if (result.meta?.changes) queued++; else alreadyQueued++;
     }
   }
+
+  return {
+    stage: "collection", batch_id: batchId, freshness_window_hours: 1,
+    sources, candidates_found: candidates.length, unique_after_dedup: unique.length,
+    duplicates: { exact_source_url: exactDuplicates, same_story: storyDuplicates },
+    queue: { newly_queued: queued, already_queued: alreadyQueued, intake_limit: INTAKE_LIMIT, deferred_by_backpressure: deferredByBackpressure }
+  };
 
   const SCORE_BATCH_LIMIT = 40;
   const unscored = await env.DB.prepare("SELECT id,source_name,raw_title,raw_content,published_at FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NULL ORDER BY published_at DESC,id DESC LIMIT ?").bind(SCORE_BATCH_LIMIT).all();
@@ -1166,6 +1173,77 @@ async function collectAllPoliticsSources(env: Env) {
     queue: { newly_queued: queued, already_queued: alreadyQueued, deferred_by_backpressure: deferredByBackpressure, intake_limit: INTAKE_LIMIT, intake_backlog_before_run: intakeBacklog, processed_this_run: (batch.results || []).length, pending: Number(pending?.count || 0), failed: Number(failed?.count || 0), expired_deleted: expiredDeleted, batch_limit: 3, processing_order: "published_at_desc_then_priority_score_desc" },
     published, rejected, aiErrors, articleFetchErrors, politics_deduplication: politicsDeduplication, by_source: bySource, error_details: errorDetails
   };
+}
+
+
+async function getActivePoliticsBatch(env: Env): Promise<string> {
+  await ensureSchema(env);
+  const row = await env.DB.prepare("SELECT value FROM collection_state WHERE key='politics_active_batch'").first() as any;
+  return String(row?.value || "");
+}
+
+async function scorePoliticsBatch(env: Env) {
+  const batchId = await getActivePoliticsBatch(env);
+  if (!batchId) return { stage: "scoring", scored: 0, reason: "Нет активной свежей партии" };
+  const rowsResult = await env.DB.prepare("SELECT id,source_name,raw_title,raw_content,published_at FROM politics_queue WHERE batch_id=? AND status='pending' AND attempts<3 AND priority_score IS NULL AND published_at>=? ORDER BY published_at DESC,id DESC LIMIT 10")
+    .bind(batchId, new Date(Date.now()-60*60*1000).toISOString()).all();
+  const rows: any[] = rowsResult.results || [];
+  if (!rows.length) return { stage: "scoring", batch_id: batchId, scored: 0, reason: "Нет новых материалов для оценки" };
+  if (!env.DEEPSEEK_API_KEY) throw new Error("Не задан DEEPSEEK_API_KEY");
+  const input = rows.map(row => ({ id: Number(row.id), source: String(row.source_name||""), date: String(row.published_at||""), title: String(row.raw_title||"").slice(0,350), teaser: String(row.raw_content||"").slice(0,500) }));
+  const prompt = [
+    "Ты — выпускающий редактор политической новостной ленты. Оцени важность материалов по политической и общественной значимости, масштабу последствий, срочности, новизне и конкретности фактов. Источник не даёт бонуса. Не выдумывай подробности.",
+    "Поставь целое число 0–100. 90–100 — исключительная важность; 75–89 — высокая; 60–74 — заметная; 40–59 — обычная; 0–39 — низкая. Верни каждый id ровно один раз. Только JSON: {\"items\":[{\"id\":123,\"score\":87,\"reason\":\"...\"}]}",
+    "Материалы:\n"+JSON.stringify(input)
+  ].join("\n");
+  const response=await fetch("https://api.deepseek.com/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+env.DEEPSEEK_API_KEY},body:JSON.stringify({model:"deepseek-flash",thinking:{type:"disabled"},messages:[{role:"user",content:prompt}],temperature:0.1,max_tokens:2500})});
+  if(!response.ok) throw new Error("Priority AI HTTP "+response.status+": "+(await response.text()).slice(0,500));
+  const data:any=await response.json(); const output=String(data.choices?.[0]?.message?.content||"");
+  const first=output.indexOf("{"),last=output.lastIndexOf("}"); if(first<0||last<=first) throw new Error("Priority AI вернул некорректный JSON");
+  const parsed=JSON.parse(output.slice(first,last+1)); const scores=new Map<number,any>();
+  for(const item of (Array.isArray(parsed.items)?parsed.items:[])){const id=Number(item.id),score=Number(item.score);if(Number.isInteger(id)&&Number.isFinite(score)&&score>=0&&score<=100)scores.set(id,{score:Math.round(score),reason:String(item.reason||"").slice(0,400)});}
+  const updates:any[]=[];
+  for(const row of rows){const score=scores.get(Number(row.id));if(!score)continue;updates.push(env.DB.prepare("UPDATE politics_queue SET priority_score=?,priority_reason=?,scored_at=CURRENT_TIMESTAMP,score_version='fresh-hour-v1',last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=? AND priority_score IS NULL").bind(score.score,score.reason,row.id,batchId));}
+  if(updates.length) await env.DB.batch(updates);
+  return {stage:"scoring",batch_id:batchId,selected:rows.length,scored:updates.length,unscored:rows.length-updates.length};
+}
+
+async function publishPoliticsBatch(env: Env) {
+  const batchId=await getActivePoliticsBatch(env);
+  if(!batchId) return {stage:"publishing",published:0,reason:"Нет активной свежей партии"};
+  const cutoff=new Date(Date.now()-60*60*1000).toISOString();
+  const rowsResult=await env.DB.prepare("SELECT id,source_url,source_name,raw_title,published_at,priority_score,attempts FROM politics_queue WHERE batch_id=? AND status='pending' AND attempts<3 AND priority_score IS NOT NULL AND published_at>=? ORDER BY priority_score DESC,published_at DESC,id DESC LIMIT 3").bind(batchId,cutoff).all();
+  const rows:any[]=rowsResult.results||[]; let published=0,rejected=0,errors=0; const details:any[]=[];
+  for(const row of rows){
+    try{
+      const sourceText=await fetchFullArticleText(String(row.source_url));
+      if(!isSubstantiveSourceText(String(row.raw_title),sourceText)) throw new Error("Не удалось получить содержательный текст статьи");
+      const ai=await rewriteWithAI(String(row.raw_title),sourceText,env.DEEPSEEK_API_KEY,"news");
+      if(!ai.success) throw new Error(String(ai.error||"Ошибка AI"));
+      if(!ai.publish||ai.section!=="politics"){
+        await env.DB.prepare("UPDATE politics_queue SET status='rejected',last_error='AI отклонил материал или определил другой раздел',updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(row.id,batchId).run(); rejected++; continue;
+      }
+      const checked=await verifyPoliticalCopy(ai.title,ai.text,sourceText,env.DEEPSEEK_API_KEY);
+      if(!checked.publish){
+        await env.DB.prepare("UPDATE politics_queue SET status='rejected',last_error='Материал не прошёл независимую проверку фактов',updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(row.id,batchId).run(); rejected++; continue;
+      }
+      const recent=await env.DB.prepare("SELECT title,content FROM news WHERE section='politics' AND processed=1 AND duplicate_of IS NULL AND published_at>=? ORDER BY published_at DESC LIMIT 100").bind(new Date(Date.now()-14*86400000).toISOString()).all();
+      if(isSamePoliticsStory(checked.title,checked.content,recent.results||[])){
+        await env.DB.prepare("UPDATE politics_queue SET status='duplicate',last_error='Дубликат после редакторской обработки',updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(row.id,batchId).run(); continue;
+      }
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'politics',?,1,'published')").bind(checked.title,checked.content,row.raw_title,sourceText,row.source_url,row.source_name,ai.category,row.published_at||new Date().toISOString()),
+        env.DB.prepare("UPDATE politics_queue SET status='published',raw_content=?,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(sourceText,row.id,batchId)
+      ]);
+      published++;
+    }catch(e:any){
+      errors++; const reason=String(e?.message||e).slice(0,900);
+      await env.DB.prepare("UPDATE politics_queue SET attempts=attempts+1,last_error=?,updated_at=CURRENT_TIMESTAMP,status=CASE WHEN attempts+1>=3 THEN 'failed' ELSE 'pending' END WHERE id=? AND batch_id=?").bind(reason,row.id,batchId).run();
+      details.push({title:row.raw_title,error:reason});
+    }
+  }
+  const dedup=await deduplicatePoliticsNews(env);
+  return {stage:"publishing",batch_id:batchId,selected:rows.length,published,rejected,errors,details,deduplication:dedup};
 }
 
 // Отдельный сборщик политических публикаций РБК: читает рубрику сайта, а не RSS.
