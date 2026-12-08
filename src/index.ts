@@ -1151,7 +1151,7 @@ async function publishTheCityAfishaPreview(env: Env) {
     summary.articles_checked++;
     summary.events_found += events.length;
     for (const event of events) {
-      const clean = (value: string) => String(value || "").replace(/[\\s\\u00a0]+/g, " ").trim();
+      const clean = (value: string) => String(value || "").replace(/[\s\u00a0]+/g, " ").trim();
       const title = clean(event.title).slice(0, 99);
       const rawText = clean(event.text);
       if (!title || !rawText) continue;
@@ -1161,7 +1161,7 @@ async function publishTheCityAfishaPreview(env: Env) {
         const lastSpace = content.lastIndexOf(" ");
         if (lastSpace > Math.min(35, content.length - 1)) content = content.slice(0, lastSpace);
       }
-      const sourceUrl = articleUrl + "#event=" + encodeURIComponent(title.toLowerCase().replace(/\\s+/g, "-"));
+      const sourceUrl = articleUrl + "#event=" + encodeURIComponent(title.toLowerCase().replace(/\s+/g, "-"));
       const exists = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(sourceUrl).first();
       if (exists) {
         summary.already_present++;
