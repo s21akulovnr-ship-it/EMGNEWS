@@ -1067,7 +1067,39 @@ async function previewAfishaPages(testWeekend?: string) {
       result.push({ source: source.name, listing_url: source.url, error: String(e?.message || e) });
     }
   }
-  return result;
+  let kpRssProbe: any;
+  try {
+    const rssUrl = "https://www.kp.ru/rss/allsections.xml";
+    const rssResponse = await fetch(rssUrl, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; EMGNEWS-AfishaPreview/1.0)", "Accept": "application/rss+xml, application/xml, text/xml, */*" },
+      redirect: "follow"
+    });
+    const xml = await rssResponse.text();
+    const decode = (value: string) => String(value || "")
+      .replace(/<!\\[CDATA\\[|\\]\\]>/g, "")
+      .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
+    const items = [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].map(match => {
+      const body = match[1];
+      const field = (tag: string) => {
+        const found = body.match(new RegExp("<" + tag + "(?:\\\\s[^>]*)?>([\\s\\S]*?)<\\\\/" + tag + ">", "i"));
+        return found ? decode(found[1]) : "";
+      };
+      return { title: field("title"), link: field("link"), pubDate: field("pubDate"), description: field("description") };
+    });
+    const relevant = items.filter(item => /афиш|куда сходить|выходн|москв/i.test(item.title + " " + item.description + " " + item.link));
+    kpRssProbe = {
+      url: rssUrl, http_status: rssResponse.status, final_url: rssResponse.url,
+      content_type: rssResponse.headers.get("content-type") || "", xml_length: xml.length,
+      items_found: items.length, relevant_count: relevant.length,
+      relevant_items: relevant.slice(0, 12).map(item => ({ ...item, description: item.description.slice(0, 500) })),
+      sample_items: items.slice(0, 3).map(item => ({ ...item, description: item.description.slice(0, 250) }))
+    };
+  } catch (error: any) {
+    kpRssProbe = { url: "https://www.kp.ru/rss/allsections.xml", error: String(error?.message || error) };
+  }
+  return { sources: result, kp_rss_probe: kpRssProbe };
 }
 
 async function processAfishaPages(env: Env) {
