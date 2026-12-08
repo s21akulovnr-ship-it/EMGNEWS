@@ -548,14 +548,13 @@ export default {
 
     if (url.pathname === '/api/collect') {
       try {
-        // Сначала политика со всех источников, затем отдельный сбор «Бантиков».
-        // Политика получает приоритет по subrequests в рамках комбинированного ручного запуска.
+        // Политика запускается отдельно: не объединяем тяжёлый политический конвейер
+        // со сбором «Бантиков», чтобы не превышать лимиты ресурсов Worker.
         const politics = await collectAllPoliticsSources(env);
-        const bantiki = await collectAndProcess(env, "bantiki");
         return new Response(JSON.stringify({
           success: true,
-          task: "combined_news_collection",
-          results: { bantiki, politics }
+          task: "politics_collection_only",
+          results: { politics, bantiki: "paused_use_api_collect_bantiki" }
         }), {
           headers: { "Content-Type": "application/json" }
         });
@@ -1041,7 +1040,7 @@ async function collectAllPoliticsSources(env: Env) {
     }
   }
 
-  const SCORE_BATCH_LIMIT = 50;
+  const SCORE_BATCH_LIMIT = 40;
   const unscored = await env.DB.prepare("SELECT id,source_name,raw_title,raw_content,published_at FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NULL ORDER BY published_at DESC,id DESC LIMIT ?").bind(SCORE_BATCH_LIMIT).all();
   const scoreRows: any[] = unscored.results || [];
   let scoredThisRun = 0;
@@ -1050,7 +1049,7 @@ async function collectAllPoliticsSources(env: Env) {
   if (scoreRows.length) {
     if (!env.DEEPSEEK_API_KEY) scoringError = "Не задан DEEPSEEK_API_KEY";
     else {
-      const scoreInput = scoreRows.map(row => ({ id: Number(row.id), source: String(row.source_name || ""), date: String(row.published_at || ""), title: String(row.raw_title || "").slice(0, 350), teaser: String(row.raw_content || "").slice(0, 900) }));
+      const scoreInput = scoreRows.map(row => ({ id: Number(row.id), source: String(row.source_name || ""), date: String(row.published_at || ""), title: String(row.raw_title || "").slice(0, 350), teaser: String(row.raw_content || "").slice(0, 650) }));
       const prompt = [
         "Ты — выпускающий редактор политической новостной ленты. Оцени материалы, чтобы определить порядок редакционной проверки и публикации.",
         "Учитывай политическую и общественную значимость, масштаб последствий, срочность, новизну, общественный интерес и конкретность фактов.",
@@ -1106,7 +1105,7 @@ async function collectAllPoliticsSources(env: Env) {
   const publicationPaused = remainingUnscored > 0 || !!scoringError;
 
   if (!publicationPaused) {
-    batch = await env.DB.prepare("SELECT id,source_url,source_name,raw_title,raw_content,published_at,attempts,priority_score,priority_reason FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NOT NULL ORDER BY COALESCE(published_at,'') DESC,priority_score DESC,id DESC LIMIT 5").all();
+    batch = await env.DB.prepare("SELECT id,source_url,source_name,raw_title,raw_content,published_at,attempts,priority_score,priority_reason FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NOT NULL ORDER BY COALESCE(published_at,'') DESC,priority_score DESC,id DESC LIMIT 3").all();
     for (const row of (batch.results || []) as any[]) {
       const source = String(row.source_name || "");
       if (!bySource[source]) bySource[source] = { checked: 0, published: 0, rejected: 0, aiErrors: 0 };
@@ -1164,7 +1163,7 @@ async function collectAllPoliticsSources(env: Env) {
     unique_after_dedup: unique.length,
     duplicates: { exact_source_url: exactDuplicates, same_story: storyDuplicates },
     ranking: { scored_this_run: scoredThisRun, scoring_batch_limit: SCORE_BATCH_LIMIT, ranked_pending: Number(rankedPending?.count || 0), unscored_pending: remainingUnscored, publication_paused: publicationPaused, scoring_error: scoringError, scoring_details: scoringDetails },
-    queue: { newly_queued: queued, already_queued: alreadyQueued, deferred_by_backpressure: deferredByBackpressure, intake_limit: INTAKE_LIMIT, intake_backlog_before_run: intakeBacklog, processed_this_run: (batch.results || []).length, pending: Number(pending?.count || 0), failed: Number(failed?.count || 0), expired_deleted: expiredDeleted, batch_limit: 5, processing_order: "published_at_desc_then_priority_score_desc" },
+    queue: { newly_queued: queued, already_queued: alreadyQueued, deferred_by_backpressure: deferredByBackpressure, intake_limit: INTAKE_LIMIT, intake_backlog_before_run: intakeBacklog, processed_this_run: (batch.results || []).length, pending: Number(pending?.count || 0), failed: Number(failed?.count || 0), expired_deleted: expiredDeleted, batch_limit: 3, processing_order: "published_at_desc_then_priority_score_desc" },
     published, rejected, aiErrors, articleFetchErrors, politics_deduplication: politicsDeduplication, by_source: bySource, error_details: errorDetails
   };
 }
