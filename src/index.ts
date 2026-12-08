@@ -1151,12 +1151,12 @@ async function publishTheCityAfishaPreview(env: Env) {
     summary.articles_checked++;
     summary.events_found += events.length;
     for (const event of events) {
-      const clean = (value: string) => String(value || "").replace(/[\\s\\u00a0]+/g, " ").trim();
+      const clean = (value: string) => String(value || "").replace(/[\s\u00a0]+/g, " ").trim();
       const rawTitle = clean(event.title);
       const rawText = clean(event.text);
       if (!rawTitle || !rawText) continue;
 
-      const sourceUrl = articleUrl + "#event=" + encodeURIComponent(rawTitle.toLowerCase().replace(/\\s+/g, "-"));
+      const sourceUrl = articleUrl + "#event=" + encodeURIComponent(rawTitle.toLowerCase().replace(/\s+/g, "-"));
       const ai = await rewriteWithAI(rawTitle, rawText, env.DEEPSEEK_API_KEY, "afisha");
       if (!ai.success || !ai.publish || ai.section !== "afisha" || !ai.title || !ai.text) {
         summary.skipped++;
@@ -1166,7 +1166,7 @@ async function publishTheCityAfishaPreview(env: Env) {
 
       const title = clean(ai.title);
       const body = clean(ai.text);
-      const wordCount = (body.match(/[\\p{L}\\p{N}]+/gu) || []).length;
+      const wordCount = (body.match(/[\p{L}\p{N}]+/gu) || []).length;
       if (!title || !body || wordCount > 80) {
         summary.skipped++;
         summary.events.push({ title: rawTitle, status: "skipped", reason: "Пустой текст или превышен лимит 80 слов", word_count: wordCount });
