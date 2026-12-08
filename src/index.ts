@@ -1160,7 +1160,14 @@ async function publishTheCityAfishaPreview(env: Env) {
       const ai = await rewriteWithAI(rawTitle, rawText, env.DEEPSEEK_API_KEY, "afisha");
       if (!ai.success || !ai.publish || ai.section !== "afisha" || !ai.title || !ai.text) {
         summary.skipped++;
-        summary.events.push({ title: rawTitle, status: "skipped", reason: ai.error || "AI не подготовил самостоятельную заметку" });
+        summary.events.push({
+          title: rawTitle,
+          status: "skipped",
+          reason: ai.error || (!ai.publish ? "AI вернул publish=false" : "AI выбрал другой раздел"),
+          ai_section: ai.section || null,
+          ai_publish: ai.publish,
+          source_text: rawText.slice(0, 700)
+        });
         continue;
       }
 
