@@ -839,6 +839,7 @@ async function previewAfishaEventBlocks(articleUrl: string) {
   const events: Array<{ title: string; text: string }> = [];
   let current: { title: string; text: string } | null = null;
   let inHeading = false;
+  let currentParagraphText = "";
   const clean = (value: string) => value.replace(/[\s\u00a0]+/g, " ").trim();
   const isUsefulDescription = (value: string) => {
     const text = clean(value);
@@ -870,13 +871,13 @@ async function previewAfishaEventBlocks(articleUrl: string) {
     })
     .on("p", {
       element(element: any) {
-        let paragraphText = "";
+        currentParagraphText = "";
         element.onEndTag(() => {
-          if (current && !current.text && isUsefulDescription(paragraphText)) current.text = paragraphText;
+          if (current && !current.text && isUsefulDescription(currentParagraphText)) current.text = currentParagraphText;
         });
       },
       text(chunk: any) {
-        // Keep each paragraph isolated so addresses, ticket links and captions are not merged into the description.
+        currentParagraphText += chunk.text;
       }
     })
     .on("script,style,noscript,nav,footer,header,aside,form,svg,button", {
