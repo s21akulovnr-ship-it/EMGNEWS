@@ -839,7 +839,7 @@ async function previewAfishaEventBlocks(articleUrl: string) {
   const events: Array<{ title: string; text: string }> = [];
   let current: { title: string; text: string } | null = null;
   let inHeading = false;
-  const clean = (value: string) => value.replace(/[\\s\\u00a0]+/g, " ").trim();
+  const clean = (value: string) => value.replace(/[\s\u00a0]+/g, " ").trim();
   const finish = () => {
     if (current) {
       const title = clean(current.title);
