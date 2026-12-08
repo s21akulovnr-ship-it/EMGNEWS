@@ -925,11 +925,19 @@ async function previewAfishaStructure(url: string) {
       }
     }
   ];
+  const targets = [
+    { url, profile: "www_kp_ru" },
+    { url: url.replace("https://www.kp.ru/", "https://amp.kp.ru/"), profile: "amp_kp_ru" },
+    { url: url.replace("https://www.kp.ru/", "https://pda.kp.ru/"), profile: "pda_kp_ru" },
+    { url: url.replace("https://www.kp.ru/", "https://m.kp.ru/"), profile: "m_kp_ru" },
+    { url: url.replace("https://www.kp.ru/", "https://web.kp.ru/"), profile: "web_kp_ru" }
+  ];
   const attempts: any[] = [];
   let best: any = null;
-  for (const profile of profiles) {
+  for (const target of targets) {
+    const profile = profiles[0];
     try {
-      const response = await fetch(url, { headers: profile.headers, redirect: "follow" });
+      const response = await fetch(target.url, { headers: profile.headers, redirect: "follow" });
       const html = await response.text();
       const counts: Record<string, number> = {};
       for (const tag of ["article", "main", "section", "h1", "h2", "h3", "h4", "p", "a"]) {
@@ -940,7 +948,8 @@ async function previewAfishaStructure(url: string) {
         .slice(0, 20)
         .map(match => String(match[1]).replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim());
       const diagnostic = {
-        profile: profile.name,
+        profile: target.profile,
+        requested_url: target.url,
         http_status: response.status,
         final_url: response.url,
         content_type: response.headers.get("content-type") || "",
@@ -953,10 +962,10 @@ async function previewAfishaStructure(url: string) {
       if (!best || (counts.h1 + counts.h2 + counts.h3 + counts.h4 + counts.p + counts.article + counts.main) >
           (best.counts.h1 + best.counts.h2 + best.counts.h3 + best.counts.h4 + best.counts.p + best.counts.article + best.counts.main)) best = diagnostic;
     } catch (error: any) {
-      attempts.push({ profile: profile.name, error: String(error?.message || error) });
+      attempts.push({ profile: target.profile, requested_url: target.url, error: String(error?.message || error) });
     }
   }
-  return { attempts, selected_profile: best?.profile || null, ...(best || {}) };
+  return { attempts, selected_profile: best?.profile || null, selected_url: best?.final_url || null, ...(best || {}) };
 }
 
 function buildKpWeekendUrl(saturday: Date) {
@@ -994,9 +1003,10 @@ async function previewAfishaPages(testWeekend?: string) {
       let articleUrls: string[] = [];
       if (source.mode === "article") {
         const diagnostics = await previewAfishaStructure(source.url);
-        articleUrls = [source.url];
-        const events = await previewAfishaEventBlocks(source.url);
-        result.push({ source: source.name, weekend: kpWeekend, listing_url: source.url, diagnostics, articles: [{ url: source.url, event_blocks_found: events.length, events: events.slice(0, 12) }] });
+        const articleUrl = diagnostics.selected_url || source.url;
+        articleUrls = [articleUrl];
+        const events = await previewAfishaEventBlocks(articleUrl);
+        result.push({ source: source.name, weekend: kpWeekend, listing_url: source.url, diagnostics, articles: [{ url: articleUrl, event_blocks_found: events.length, events: events.slice(0, 12) }] });
         continue;
       } else {
         const listing = await fetch(source.url, {
