@@ -189,6 +189,36 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/politics-fresh-status') {
+      try {
+        const counts = await env.DB.prepare(
+          "SELECT status, COUNT(*) AS count, SUM(CASE WHEN priority_score IS NULL THEN 1 ELSE 0 END) AS unscored, MIN(published_at) AS oldest_published_at, MAX(published_at) AS newest_published_at FROM politics_fresh_queue WHERE published_at >= ? GROUP BY status ORDER BY status"
+        ).bind(new Date(Date.now() - 60 * 60 * 1000).toISOString()).all();
+        const recentErrors = await env.DB.prepare(
+          "SELECT id, source_name, raw_title, status, attempts, priority_score, last_error, published_at, updated_at FROM politics_fresh_queue WHERE last_error IS NOT NULL AND last_error <> '' AND published_at >= ? ORDER BY updated_at DESC, id DESC LIMIT 12"
+        ).bind(new Date(Date.now() - 60 * 60 * 1000).toISOString()).all();
+        const latest = await env.DB.prepare(
+          "SELECT id, source_name, raw_title, status, attempts, priority_score, priority_reason, published_at, batch_id FROM politics_fresh_queue WHERE published_at >= ? ORDER BY published_at DESC, id DESC LIMIT 12"
+        ).bind(new Date(Date.now() - 60 * 60 * 1000).toISOString()).all();
+        return new Response(JSON.stringify({
+          success: true,
+          task: "politics_fresh_queue_status_read_only",
+          read_only: true,
+          window_minutes: 60,
+          counts: counts.results || [],
+          recent_errors: recentErrors.results || [],
+          latest_queue_items: latest.results || []
+        }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+      } catch (e: any) {
+        return new Response(JSON.stringify({
+          success: false,
+          read_only: true,
+          error: String(e.message || e),
+          hint: "Сначала запустите /api/collect, чтобы создать свежую очередь."
+        }), { status: 500, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+      }
+    }
+
     if (url.pathname === '/api/politics-status') {
       try {
         // Только чтение: endpoint не запускает сбор и не меняет очередь.
