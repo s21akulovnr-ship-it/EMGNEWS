@@ -926,7 +926,7 @@ function getUpcomingWeekendKpUrl(now = new Date()) {
 async function previewAfishaPages(testWeekend?: string) {
   let kpWeekend;
   if (testWeekend) {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(testWeekend)) throw new Error("weekend must use YYYY-MM-DD format");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(testWeekend)) throw new Error("weekend must use YYYY-MM-DD format");
     const saturday = new Date(testWeekend + "T00:00:00.000Z");
     if (Number.isNaN(saturday.getTime()) || saturday.toISOString().slice(0, 10) !== testWeekend || saturday.getUTCDay() !== 6) {
       throw new Error("weekend must be a valid Saturday date");
