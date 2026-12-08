@@ -710,7 +710,7 @@ async function verifyPoliticalCopy(title: string, content: string, sourceText: s
 }
 
 async function rewriteWithAI(title: string, sourceText: string, apiKey: string, mode: "news" | "afisha" = "news"): Promise<{ success: boolean, title: string, text: string, category: string, section: string, publish: boolean, interest_score: number, interest_breakdown: Record<string, number>, error?: string }> {
-  const prompt = mode === "afisha" ? `Ты — редактор городской афиши Москвы и Московской области.\nРаботай ИСКЛЮЧИТЕЛЬНО с текстом источника ниже. Не используй внешние знания, догадки и типичные сведения. Не придумывай даты, время, адреса, цены, имена, программу или организаторов.\nВ ленту допускаются ТОЛЬКО мероприятия, которые прямо проходят в Москве или Московской области. Для конкретного мероприятия место проведения должно быть явно указано в исходнике как Москва либо конкретный населённый пункт Московской области. Одного упоминания Москвы в статье недостаточно. Если город проведения неясен, мероприятие находится в другом регионе или географию нельзя подтвердить по тексту — верни publish=false.\nИз исходного материала подготовь ОДИН самостоятельный новостной сюжет об одном конкретном мероприятии. Если источник описывает подборку, выбери одно конкретное событие, о котором в тексте больше всего фактов; не объединяй разные события в одну новость.\nНапиши связный текст примерно на 7–8 строк (ориентир 90–130 слов), в стиле короткой редакционной новости, а не рекламного объявления или сухой карточки. Дай новостной заголовок. Объясни, что произойдёт и чем событие интересно, только если это прямо следует из источника. Даты, время, место и цену укажи только при наличии в источнике.\nЕсли невозможно составить содержательную новость об одном конкретном мероприятии в Москве или Московской области, верни publish=false.\nВерни ТОЛЬКО JSON: {"title":"заголовок","content":"текст новости","category":"Культура","section":"afisha","publish":true или false}.\nЗаголовок источника:\n${title}\nПолный текст источника:\n${sourceText}` : `Ты — строгий редактор новостного издания.
+  const prompt = mode === "afisha" ? `Ты — редактор городской афиши Москвы и Московской области.\nРаботай ИСКЛЮЧИТЕЛЬНО с текстом источника ниже. Не используй внешние знания, догадки и типичные сведения. Не придумывай даты, время, адреса, цены, имена, программу или организаторов.\nВ ленту допускаются ТОЛЬКО мероприятия, которые прямо проходят в Москве или Московской области. Для конкретного мероприятия место проведения должно быть явно указано в исходнике как Москва либо конкретный населённый пункт Московской области. Одного упоминания Москвы в статье недостаточно. Если город проведения неясен, мероприятие находится в другом регионе или географию нельзя подтвердить по тексту — верни publish=false.\nИз исходного материала подготовь ОДИН самостоятельный новостной сюжет об одном конкретном мероприятии. Если источник описывает подборку, выбери одно конкретное событие, о котором в тексте больше всего фактов; не объединяй разные события в одну новость.\nОформи каждое событие как заметку для раздела «Бантики»: отдельный выразительный заголовок и один цельный абзац примерно на 40–80 слов (не более 80 слов). Карточка должна быть сопоставима по объёму и содержательности с обычной карточкой «Бантиков», а не состоять из одной короткой обрезанной фразы. Передай, что это за место или событие, где оно проходит и чем примечательно — только если эти сведения есть в исходнике. Не добавляй рекламных оценок, общих фраз и выдуманных подробностей. Не обрывай предложения механически. Даты, время, место и цену укажи только при наличии в источнике.\nЕсли невозможно составить содержательную новость об одном конкретном мероприятии в Москве или Московской области, верни publish=false.\nВерни ТОЛЬКО JSON: {"title":"заголовок","content":"текст новости","category":"Культура","section":"afisha","publish":true или false}.\nЗаголовок источника:\n${title}\nПолный текст источника:\n${sourceText}` : `Ты — строгий редактор новостного издания.
 РАБОТАЙ ТОЛЬКО С ТЕКСТОМ ИСХОДНОЙ НОВОСТИ НИЖЕ. Заголовок источника дан только для ориентации и НЕ является доказательством фактов. Тело статьи является единственным источником фактов; каждое утверждение пересказа должно подтверждаться именно им.
 Запрещено использовать внешние знания, память, догадки, типичные детали, фоновые сведения и выводы, которых прямо нет в исходном тексте.
 Не добавляй имена, должности, даты, цифры, причины, последствия, оценки, прогнозы или реакции, отсутствующие в исходнике.
@@ -1145,39 +1145,52 @@ async function publishTheCityAfishaPreview(env: Env) {
     }
   }).transform(listing).text();
 
-  const summary: any = { source: "The City", listing_url: listingUrl, articles_checked: 0, events_found: 0, inserted: 0, already_present: 0, events: [] };
+  const summary: any = { source: "The City", listing_url: listingUrl, articles_checked: 0, events_found: 0, inserted: 0, updated: 0, skipped: 0, events: [] };
   for (const articleUrl of articleUrls.slice(0, 2)) {
     const events = await previewAfishaEventBlocks(articleUrl);
     summary.articles_checked++;
     summary.events_found += events.length;
     for (const event of events) {
-      const clean = (value: string) => String(value || "").replace(/[\s\u00a0]+/g, " ").trim();
-      const title = clean(event.title).slice(0, 99);
+      const clean = (value: string) => String(value || "").replace(/[\\s\\u00a0]+/g, " ").trim();
+      const rawTitle = clean(event.title);
       const rawText = clean(event.text);
-      if (!title || !rawText) continue;
-      const maxBodyLength = Math.max(0, 100 - title.length - 1);
-      let content = rawText.slice(0, maxBodyLength);
-      if (content.length < rawText.length && content.length > 0) {
-        const lastSpace = content.lastIndexOf(" ");
-        if (lastSpace > Math.min(35, content.length - 1)) content = content.slice(0, lastSpace);
-      }
-      const sourceUrl = articleUrl + "#event=" + encodeURIComponent(title.toLowerCase().replace(/\s+/g, "-"));
-      const exists = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(sourceUrl).first();
-      if (exists) {
-        summary.already_present++;
-        summary.events.push({ title, status: "already_present" });
+      if (!rawTitle || !rawText) continue;
+
+      const sourceUrl = articleUrl + "#event=" + encodeURIComponent(rawTitle.toLowerCase().replace(/\\s+/g, "-"));
+      const ai = await rewriteWithAI(rawTitle, rawText, env.DEEPSEEK_API_KEY, "afisha");
+      if (!ai.success || !ai.publish || ai.section !== "afisha" || !ai.title || !ai.text) {
+        summary.skipped++;
+        summary.events.push({ title: rawTitle, status: "skipped", reason: ai.error || "AI не подготовил самостоятельную заметку" });
         continue;
       }
-      await env.DB.prepare(
-        "INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'afisha',?,1,'published')"
-      ).bind(title, content, title, rawText, sourceUrl, "The City", "Культура", new Date().toISOString()).run();
-      summary.inserted++;
-      summary.events.push({ title, content, total_characters: title.length + (content ? 1 + content.length : 0), source_url: sourceUrl, status: "inserted" });
+
+      const title = clean(ai.title);
+      const body = clean(ai.text);
+      const wordCount = (body.match(/[\\p{L}\\p{N}]+/gu) || []).length;
+      if (!title || !body || wordCount > 80) {
+        summary.skipped++;
+        summary.events.push({ title: rawTitle, status: "skipped", reason: "Пустой текст или превышен лимит 80 слов", word_count: wordCount });
+        continue;
+      }
+
+      const exists = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(sourceUrl).first();
+      if (exists) {
+        await env.DB.prepare(
+          "UPDATE news SET title = ?, content = ?, raw_title = ?, raw_content = ?, source_name = 'The City', category = 'Культура', section = 'afisha', processed = 1, editorial_status = 'published' WHERE source_url = ?"
+        ).bind(title, body, rawTitle, rawText, sourceUrl).run();
+        summary.updated++;
+        summary.events.push({ title, word_count: wordCount, status: "updated" });
+      } else {
+        await env.DB.prepare(
+          "INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'afisha',?,1,'published')"
+        ).bind(title, body, rawTitle, rawText, sourceUrl, "The City", "Культура", new Date().toISOString()).run();
+        summary.inserted++;
+        summary.events.push({ title, word_count: wordCount, status: "inserted" });
+      }
     }
   }
   return summary;
 }
-
 async function processAfishaPages(env: Env) {
   const summary: any[] = [];
   for (const page of [
