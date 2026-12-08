@@ -1526,7 +1526,7 @@ async function scorePoliticsBatch(env: Env) {
 
 async function publishPoliticsBatch(env: Env) {
   const cutoff=new Date(Date.now()-60*60*1000).toISOString();
-  const rowsResult=await env.DB.prepare("SELECT id,batch_id,source_url,source_name,raw_title,published_at,priority_score,attempts FROM politics_fresh_queue WHERE status='pending' AND attempts<3 AND priority_score IS NOT NULL AND published_at>=? ORDER BY priority_score DESC,published_at DESC,id DESC LIMIT 6").bind(cutoff).all();
+  const rowsResult=await env.DB.prepare("SELECT id,batch_id,source_url,source_name,raw_title,published_at,priority_score,attempts FROM politics_fresh_queue WHERE status='pending' AND attempts<3 AND priority_score IS NOT NULL AND published_at>=? ORDER BY priority_score DESC,published_at DESC,id DESC LIMIT 2").bind(cutoff).all();
   const rows:any[]=rowsResult.results||[]; let published=0,publishedPolitics=0,publishedInternational=0,rejected=0,errors=0; const details:any[]=[];
   for(const row of rows){
     try{
