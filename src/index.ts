@@ -596,6 +596,9 @@ export default {
         } else if (event.cron === "2-56/15 * * * *") {
           const result = await collectAndProcess(env, "bantiki");
           console.log("Scheduled bantiki collection completed", JSON.stringify(result));
+        } else if (event.cron === "0 13 * * 5") {
+          const result = await previewAfishaPages();
+          console.log("Scheduled Afisha Friday preview completed", JSON.stringify(result));
         } else {
           console.log("Unknown cron trigger skipped:", event.cron);
         }
@@ -906,9 +909,21 @@ async function previewAfishaStructure(url: string) {
   return { http_status: response.status, final_url: response.url, html_length: html.length, counts, heading_sample: headings };
 }
 
+function getUpcomingWeekendKpUrl(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const part = (type: string) => Number(parts.find(item => item.type === type)?.value || 0);
+  const localDate = new Date(Date.UTC(part("year"), part("month") - 1, part("day")));
+  const daysUntilSaturday = (6 - localDate.getUTCDay() + 7) % 7 || 7;
+  const saturday = new Date(localDate.getTime() + daysUntilSaturday * 86400000);
+  const sunday = new Date(saturday.getTime() + 86400000);
+  const months = ["yanvarya", "fevralya", "marta", "aprelya", "maya", "iyunya", "iyulya", "avgusta", "sentyabrya", "oktyabrya", "noyabrya", "dekabrya"];
+  const slug = saturday.getUTCDate() + "-" + sunday.getUTCDate() + "-" + months[saturday.getUTCMonth()] + "-" + saturday.getUTCFullYear();
+  return { saturday: saturday.toISOString().slice(0, 10), sunday: sunday.toISOString().slice(0, 10), url: "https://www.kp.ru/afisha/msk/obzory/kuda-shodit-v-moskve-na-vykhodnye/luchshie-idei-uikenda-" + slug + "/" };
+}
 async function previewAfishaPages() {
+  const kpWeekend = getUpcomingWeekendKpUrl();
   const sources = [
-    { name: "КП Афиша", url: "https://www.kp.ru/afisha/msk/obzory/kuda-shodit-v-moskve-na-vykhodnye/", mode: "article" },
+    { name: "КП Афиша", url: kpWeekend.url, mode: "article" },
     { name: "The City", url: "https://thecity.m24.ru/air", mode: "listing" }
   ];
   const result: any[] = [];
@@ -919,7 +934,7 @@ async function previewAfishaPages() {
         const diagnostics = await previewAfishaStructure(source.url);
         articleUrls = [source.url];
         const events = await previewAfishaEventBlocks(source.url);
-        result.push({ source: source.name, listing_url: source.url, diagnostics, articles: [{ url: source.url, event_blocks_found: events.length, events: events.slice(0, 12) }] });
+        result.push({ source: source.name, weekend: kpWeekend, listing_url: source.url, diagnostics, articles: [{ url: source.url, event_blocks_found: events.length, events: events.slice(0, 12) }] });
         continue;
       } else {
         const listing = await fetch(source.url, {
