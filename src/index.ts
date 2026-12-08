@@ -244,6 +244,19 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/afisha-preview') {
+      try {
+        const result = await previewAfishaPages();
+        return new Response(JSON.stringify({ success: true, task: "afisha_read_only_preview", writes: 0, result }), {
+          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+        });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: String(e?.message || e) }), {
+          status: 500, headers: { "Content-Type": "application/json; charset=utf-8" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/collect-afisha') {
       try {
         if (AFISHA_COLLECTION_PAUSED) {
@@ -813,6 +826,99 @@ ${sourceText}`;
     return { success: false, title, text: "", category: "", section: "", publish: false, error: e.message };
   }
 }
+// Диагностический сбор афиши: только чтение источников, без AI и без записи в D1.
+async function previewAfishaEventBlocks(articleUrl: string) {
+  const response = await fetch(articleUrl, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+      "Accept": "text/html,application/xhtml+xml"
+    },
+    redirect: "follow"
+  });
+  if (!response.ok) throw new Error("Article HTTP " + response.status);
+  const events: Array<{ title: string; text: string }> = [];
+  let current: { title: string; text: string } | null = null;
+  let inHeading = false;
+  const clean = (value: string) => value.replace(/[\\s\\u00a0]+/g, " ").trim();
+  const finish = () => {
+    if (current) {
+      const title = clean(current.title);
+      const text = clean(current.text);
+      if (title.length >= 4 && text.length >= 35) events.push({ title, text });
+    }
+  };
+  await new HTMLRewriter()
+    .on("h2,h3,h4", {
+      element(element: any) {
+        finish();
+        current = { title: "", text: "" };
+        inHeading = true;
+        element.onEndTag(() => { inHeading = false; });
+      },
+      text(chunk: any) {
+        if (current && inHeading) current.title += chunk.text;
+      }
+    })
+    .on("p", {
+      text(chunk: any) {
+        if (current && !inHeading) current.text += chunk.text + " ";
+      }
+    })
+    .on("script,style,noscript,nav,footer,header,aside,form,svg,button", {
+      element(element: any) { element.remove(); }
+    })
+    .transform(response)
+    .text();
+  finish();
+  return events.slice(0, 20);
+}
+
+async function previewAfishaPages() {
+  const sources = [
+    { name: "КП Афиша", url: "https://www.kp.ru/afisha/msk/obzory/kuda-shodit-v-moskve-na-vykhodnye/", mode: "article" },
+    { name: "The City", url: "https://thecity.m24.ru/air", mode: "listing" }
+  ];
+  const result: any[] = [];
+  for (const source of sources) {
+    try {
+      let articleUrls: string[] = [];
+      if (source.mode === "article") {
+        articleUrls = [source.url];
+      } else {
+        const listing = await fetch(source.url, {
+          headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "Accept": "text/html,application/xhtml+xml" },
+          redirect: "follow"
+        });
+        if (!listing.ok) throw new Error("Listing HTTP " + listing.status);
+        const found: string[] = [];
+        const base = new URL(source.url);
+        await new HTMLRewriter().on("a[href]", {
+          element(element: any) {
+            const href = element.getAttribute("href") || "";
+            try {
+              const parsed = new URL(href, base);
+              if (parsed.hostname === base.hostname && /^\\/articles\\//.test(parsed.pathname)) {
+                const normalized = parsed.origin + parsed.pathname;
+                if (!found.includes(normalized)) found.push(normalized);
+              }
+            } catch (_) {}
+          }
+        }).transform(listing).text();
+        articleUrls = found.slice(0, 2);
+      }
+      const articles: any[] = [];
+      for (const articleUrl of articleUrls) {
+        const events = await previewAfishaEventBlocks(articleUrl);
+        articles.push({ url: articleUrl, event_blocks_found: events.length, events: events.slice(0, 12) });
+      }
+      result.push({ source: source.name, listing_url: source.url, articles });
+    } catch (e: any) {
+      result.push({ source: source.name, listing_url: source.url, error: String(e?.message || e) });
+    }
+  }
+  return result;
+}
+
 async function processAfishaPages(env: Env) {
   const summary: any[] = [];
   for (const page of [
