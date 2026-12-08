@@ -936,9 +936,9 @@ async function previewAfishaStructure(url: string) {
         const matches = html.match(new RegExp("<" + tag + "\\b", "gi"));
         counts[tag] = matches ? matches.length : 0;
       }
-      const headings = Array.from(html.matchAll(/<h[1-4][^>]*>([\\s\\S]*?)<\\/h[1-4]>/gi))
+      const headings = Array.from(html.matchAll(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/gi))
         .slice(0, 20)
-        .map(match => String(match[1]).replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\\s+/g, " ").trim());
+        .map(match => String(match[1]).replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim());
       const diagnostic = {
         profile: profile.name,
         http_status: response.status,
