@@ -874,8 +874,7 @@ async function processAfishaPages(env: Env) {
 // сохраняем очередь в D1 и обрабатываем ограниченную порцию за один вызов Worker.
 async function collectAllPoliticsSources(env: Env) {
   await ensureSchema(env);
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, source_url TEXT NOT NULL UNIQUE, source_name TEXT NOT NULL, raw_title TEXT NOT NULL, raw_content TEXT DEFAULT '', published_at TEXT, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-  for (const sql of ["ALTER TABLE politics_queue ADD COLUMN priority_score INTEGER DEFAULT NULL","ALTER TABLE politics_queue ADD COLUMN priority_reason TEXT DEFAULT NULL","ALTER TABLE politics_queue ADD COLUMN scored_at TEXT DEFAULT NULL","ALTER TABLE politics_queue ADD COLUMN score_version TEXT DEFAULT NULL","ALTER TABLE politics_queue ADD COLUMN batch_id TEXT DEFAULT NULL"]) { try { await env.DB.prepare(sql).run(); } catch (_) {} }
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_fresh_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, source_url TEXT NOT NULL UNIQUE, source_name TEXT NOT NULL, raw_title TEXT NOT NULL, raw_content TEXT DEFAULT '', published_at TEXT, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, priority_score INTEGER DEFAULT NULL, priority_reason TEXT DEFAULT NULL, scored_at TEXT DEFAULT NULL, score_version TEXT DEFAULT NULL, batch_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
 
   const batchId = new Date().toISOString();
   await env.DB.prepare("INSERT INTO collection_state (key,value,updated_at) VALUES ('politics_active_batch',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(batchId).run();
@@ -1025,7 +1024,7 @@ async function collectAllPoliticsSources(env: Env) {
   const deferredByBackpressure = Math.max(0, unique.length - intakeCandidates.length);
   if (intakeCandidates.length) {
     const insertStatements = intakeCandidates.map(c =>
-      env.DB.prepare("INSERT OR IGNORE INTO politics_queue (source_url,source_name,raw_title,raw_content,published_at,status,batch_id) VALUES (?,?,?,?,?,'pending',?)")
+      env.DB.prepare("INSERT OR IGNORE INTO politics_fresh_queue (source_url,source_name,raw_title,raw_content,published_at,status,batch_id) VALUES (?,?,?,?,?,'pending',?)")
         .bind(c.url, c.source, c.title, c.text, c.publishedAt, batchId)
     );
     const insertResults = await env.DB.batch(insertStatements);
@@ -1051,7 +1050,7 @@ async function getActivePoliticsBatch(env: Env): Promise<string> {
 async function scorePoliticsBatch(env: Env) {
   const batchId = await getActivePoliticsBatch(env);
   if (!batchId) return { stage: "scoring", scored: 0, reason: "Нет активной свежей партии" };
-  const rowsResult = await env.DB.prepare("SELECT id,source_name,raw_title,raw_content,published_at FROM politics_queue WHERE batch_id=? AND status='pending' AND attempts<3 AND priority_score IS NULL AND published_at>=? ORDER BY published_at DESC,id DESC LIMIT 3")
+  const rowsResult = await env.DB.prepare("SELECT id,source_name,raw_title,raw_content,published_at FROM politics_fresh_queue WHERE batch_id=? AND status='pending' AND attempts<3 AND priority_score IS NULL AND published_at>=? ORDER BY published_at DESC,id DESC LIMIT 3")
     .bind(batchId, new Date(Date.now()-60*60*1000).toISOString()).all();
   const rows: any[] = rowsResult.results || [];
   if (!rows.length) return { stage: "scoring", batch_id: batchId, scored: 0, reason: "Нет новых материалов для оценки" };
@@ -1069,7 +1068,7 @@ async function scorePoliticsBatch(env: Env) {
   const parsed=JSON.parse(output.slice(first,last+1)); const scores=new Map<number,any>();
   for(const item of (Array.isArray(parsed.items)?parsed.items:[])){const id=Number(item.id),score=Number(item.score);if(Number.isInteger(id)&&Number.isFinite(score)&&score>=0&&score<=100)scores.set(id,{score:Math.round(score),reason:String(item.reason||"").slice(0,400)});}
   const updates:any[]=[];
-  for(const row of rows){const score=scores.get(Number(row.id));if(!score)continue;updates.push(env.DB.prepare("UPDATE politics_queue SET priority_score=?,priority_reason=?,scored_at=CURRENT_TIMESTAMP,score_version='fresh-hour-v1',last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=? AND priority_score IS NULL").bind(score.score,score.reason,row.id,batchId));}
+  for(const row of rows){const score=scores.get(Number(row.id));if(!score)continue;updates.push(env.DB.prepare("UPDATE politics_fresh_queue SET priority_score=?,priority_reason=?,scored_at=CURRENT_TIMESTAMP,score_version='fresh-hour-v1',last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=? AND priority_score IS NULL").bind(score.score,score.reason,row.id,batchId));}
   if(updates.length) await env.DB.batch(updates);
   return {stage:"scoring",batch_id:batchId,selected:rows.length,scored:updates.length,unscored:rows.length-updates.length};
 }
@@ -1078,7 +1077,7 @@ async function publishPoliticsBatch(env: Env) {
   const batchId=await getActivePoliticsBatch(env);
   if(!batchId) return {stage:"publishing",published:0,reason:"Нет активной свежей партии"};
   const cutoff=new Date(Date.now()-60*60*1000).toISOString();
-  const rowsResult=await env.DB.prepare("SELECT id,source_url,source_name,raw_title,published_at,priority_score,attempts FROM politics_queue WHERE batch_id=? AND status='pending' AND attempts<3 AND priority_score IS NOT NULL AND published_at>=? ORDER BY priority_score DESC,published_at DESC,id DESC LIMIT 3").bind(batchId,cutoff).all();
+  const rowsResult=await env.DB.prepare("SELECT id,source_url,source_name,raw_title,published_at,priority_score,attempts FROM politics_fresh_queue WHERE batch_id=? AND status='pending' AND attempts<3 AND priority_score IS NOT NULL AND published_at>=? ORDER BY priority_score DESC,published_at DESC,id DESC LIMIT 3").bind(batchId,cutoff).all();
   const rows:any[]=rowsResult.results||[]; let published=0,rejected=0,errors=0; const details:any[]=[];
   for(const row of rows){
     try{
@@ -1087,24 +1086,24 @@ async function publishPoliticsBatch(env: Env) {
       const ai=await rewriteWithAI(String(row.raw_title),sourceText,env.DEEPSEEK_API_KEY,"news");
       if(!ai.success) throw new Error(String(ai.error||"Ошибка AI"));
       if(!ai.publish||ai.section!=="politics"){
-        await env.DB.prepare("UPDATE politics_queue SET status='rejected',last_error='AI отклонил материал или определил другой раздел',updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(row.id,batchId).run(); rejected++; continue;
+        await env.DB.prepare("UPDATE politics_fresh_queue SET status='rejected',last_error='AI отклонил материал или определил другой раздел',updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(row.id,batchId).run(); rejected++; continue;
       }
       const checked=await verifyPoliticalCopy(ai.title,ai.text,sourceText,env.DEEPSEEK_API_KEY);
       if(!checked.publish){
-        await env.DB.prepare("UPDATE politics_queue SET status='rejected',last_error='Материал не прошёл независимую проверку фактов',updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(row.id,batchId).run(); rejected++; continue;
+        await env.DB.prepare("UPDATE politics_fresh_queue SET status='rejected',last_error='Материал не прошёл независимую проверку фактов',updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(row.id,batchId).run(); rejected++; continue;
       }
       const recent=await env.DB.prepare("SELECT title,content FROM news WHERE section='politics' AND processed=1 AND duplicate_of IS NULL AND published_at>=? ORDER BY published_at DESC LIMIT 100").bind(new Date(Date.now()-14*86400000).toISOString()).all();
       if(isSamePoliticsStory(checked.title,checked.content,recent.results||[])){
-        await env.DB.prepare("UPDATE politics_queue SET status='duplicate',last_error='Дубликат после редакторской обработки',updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(row.id,batchId).run(); continue;
+        await env.DB.prepare("UPDATE politics_fresh_queue SET status='duplicate',last_error='Дубликат после редакторской обработки',updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(row.id,batchId).run(); continue;
       }
       await env.DB.batch([
         env.DB.prepare("INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,'politics',?,1,'published')").bind(checked.title,checked.content,row.raw_title,sourceText,row.source_url,row.source_name,ai.category,row.published_at||new Date().toISOString()),
-        env.DB.prepare("UPDATE politics_queue SET status='published',raw_content=?,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(sourceText,row.id,batchId)
+        env.DB.prepare("UPDATE politics_fresh_queue SET status='published',raw_content=?,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(sourceText,row.id,batchId)
       ]);
       published++;
     }catch(e:any){
       errors++; const reason=String(e?.message||e).slice(0,900);
-      await env.DB.prepare("UPDATE politics_queue SET attempts=attempts+1,last_error=?,updated_at=CURRENT_TIMESTAMP,status=CASE WHEN attempts+1>=3 THEN 'failed' ELSE 'pending' END WHERE id=? AND batch_id=?").bind(reason,row.id,batchId).run();
+      await env.DB.prepare("UPDATE politics_fresh_queue SET attempts=attempts+1,last_error=?,updated_at=CURRENT_TIMESTAMP,status=CASE WHEN attempts+1>=3 THEN 'failed' ELSE 'pending' END WHERE id=? AND batch_id=?").bind(reason,row.id,batchId).run();
       details.push({title:row.raw_title,error:reason});
     }
   }
