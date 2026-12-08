@@ -894,20 +894,69 @@ async function previewAfishaEventBlocks(articleUrl: string) {
 }
 
 async function previewAfishaStructure(url: string) {
-  const response = await fetch(url, {
-    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "Accept": "text/html,application/xhtml+xml" },
-    redirect: "follow"
-  });
-  const html = await response.text();
-  const counts: Record<string, number> = {};
-  for (const tag of ["article", "main", "section", "h1", "h2", "h3", "h4", "p", "a"]) {
-    const matches = html.match(new RegExp("<" + tag + "\\b", "gi"));
-    counts[tag] = matches ? matches.length : 0;
+  const profiles = [
+    {
+      name: "current_chrome",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
+        "Referer": "https://www.kp.ru/afisha/msk/"
+      }
+    },
+    {
+      name: "desktop_navigation",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "ru-RU,ru;q=0.9",
+        "Referer": "https://www.kp.ru/",
+        "Upgrade-Insecure-Requests": "1",
+        "Cache-Control": "no-cache"
+      }
+    },
+    {
+      name: "mobile_safari",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "ru-RU,ru;q=0.9",
+        "Referer": "https://www.kp.ru/"
+      }
+    }
+  ];
+  const attempts: any[] = [];
+  let best: any = null;
+  for (const profile of profiles) {
+    try {
+      const response = await fetch(url, { headers: profile.headers, redirect: "follow" });
+      const html = await response.text();
+      const counts: Record<string, number> = {};
+      for (const tag of ["article", "main", "section", "h1", "h2", "h3", "h4", "p", "a"]) {
+        const matches = html.match(new RegExp("<" + tag + "\\b", "gi"));
+        counts[tag] = matches ? matches.length : 0;
+      }
+      const headings = Array.from(html.matchAll(/<h[1-4][^>]*>([\\s\\S]*?)<\\/h[1-4]>/gi))
+        .slice(0, 20)
+        .map(match => String(match[1]).replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\\s+/g, " ").trim());
+      const diagnostic = {
+        profile: profile.name,
+        http_status: response.status,
+        final_url: response.url,
+        content_type: response.headers.get("content-type") || "",
+        html_length: html.length,
+        html_preview: html.slice(0, 700),
+        counts,
+        heading_sample: headings
+      };
+      attempts.push(diagnostic);
+      if (!best || (counts.h1 + counts.h2 + counts.h3 + counts.h4 + counts.p + counts.article + counts.main) >
+          (best.counts.h1 + best.counts.h2 + best.counts.h3 + best.counts.h4 + best.counts.p + best.counts.article + best.counts.main)) best = diagnostic;
+    } catch (error: any) {
+      attempts.push({ profile: profile.name, error: String(error?.message || error) });
+    }
   }
-  const headings = Array.from(html.matchAll(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/gi))
-    .slice(0, 30)
-    .map(match => String(match[1]).replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim());
-  return { http_status: response.status, final_url: response.url, content_type: response.headers.get("content-type") || "", html_length: html.length, html_preview: html.slice(0, 1000), counts, heading_sample: headings };
+  return { attempts, selected_profile: best?.profile || null, ...(best || {}) };
 }
 
 function buildKpWeekendUrl(saturday: Date) {
