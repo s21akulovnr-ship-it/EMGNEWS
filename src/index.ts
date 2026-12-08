@@ -732,15 +732,15 @@ async function verifyPoliticalCopy(title: string, content: string, sourceText: s
       // цитату, которую предложил фактчекер, и ближайший фрагмент исходной статьи.
       const normalizedSentence = normalize(sentence || sentences[i]);
       const sourceLower = sourceText.toLowerCase().replace(/ё/g, "е");
-      const anchors = (normalizedSentence.match(/[\\p{L}\\p{N}]{5,}/gu) || []).sort((a, b) => b.length - a.length);
+      const anchors = (normalizedSentence.match(/[\p{L}\p{N}]{5,}/gu) || []).sort((a, b) => b.length - a.length);
       let excerptAt = -1;
       for (const anchor of anchors) {
         excerptAt = sourceLower.indexOf(anchor.replace(/ё/g, "е"));
         if (excerptAt >= 0) break;
       }
       const sourceExcerpt = excerptAt >= 0
-        ? sourceText.slice(Math.max(0, excerptAt - 100), Math.min(sourceText.length, excerptAt + 180)).replace(/\\s+/g, " ").trim()
-        : sourceText.slice(0, 220).replace(/\\s+/g, " ").trim();
+        ? sourceText.slice(Math.max(0, excerptAt - 100), Math.min(sourceText.length, excerptAt + 180)).replace(/\s+/g, " ").trim()
+        : sourceText.slice(0, 220).replace(/\s+/g, " ").trim();
       const diagnostic = {
         sentence: String(sentences[i] || "").slice(0, 220),
         factchecker_sentence: sentence.slice(0, 180),
@@ -1284,7 +1284,7 @@ async function processAfishaPages(env: Env) {
         } catch (_) { reasons.invalid_url++; continue; }
         if (seen.has(articleUrl)) { reasons.duplicate_url++; continue; }
         seen.add(articleUrl);
-        const articleTitle = String(item.title || "").replace(/\\s+/g, " ").trim();
+        const articleTitle = String(item.title || "").replace(/\s+/g, " ").trim();
         if (articleTitle.length < 18) { reasons.short_title++; continue; }
         const exists = await env.DB.prepare("SELECT id FROM news WHERE source_url = ? LIMIT 1").bind(articleUrl).first();
         if (exists) { skipped++; reasons.already_in_db++; continue; }
@@ -1783,7 +1783,7 @@ async function fetchFullArticleText(articleUrl: string): Promise<string> {
         })
         .transform(response.clone())
         .text();
-      return value.replace(/\\s+/g, " ").trim();
+      return value.replace(/\s+/g, " ").trim();
     };
 
     let articleText = await extract("article");
