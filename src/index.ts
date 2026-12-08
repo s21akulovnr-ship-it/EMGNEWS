@@ -246,7 +246,8 @@ export default {
 
     if (url.pathname === '/api/afisha-preview') {
       try {
-        const result = await previewAfishaPages();
+        const testWeekend = url.searchParams.get("weekend") || undefined;
+        const result = await previewAfishaPages(testWeekend);
         return new Response(JSON.stringify({ success: true, task: "afisha_read_only_preview", writes: 0, result }), {
           headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
         });
@@ -906,22 +907,34 @@ async function previewAfishaStructure(url: string) {
   const headings = Array.from(html.matchAll(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/gi))
     .slice(0, 30)
     .map(match => String(match[1]).replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim());
-  return { http_status: response.status, final_url: response.url, html_length: html.length, counts, heading_sample: headings };
+  return { http_status: response.status, final_url: response.url, content_type: response.headers.get("content-type") || "", html_length: html.length, html_preview: html.slice(0, 1000), counts, heading_sample: headings };
 }
 
-function getUpcomingWeekendKpUrl(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
-  const part = (type: string) => Number(parts.find(item => item.type === type)?.value || 0);
-  const localDate = new Date(Date.UTC(part("year"), part("month") - 1, part("day")));
-  const daysUntilSaturday = (6 - localDate.getUTCDay() + 7) % 7 || 7;
-  const saturday = new Date(localDate.getTime() + daysUntilSaturday * 86400000);
+function buildKpWeekendUrl(saturday: Date) {
   const sunday = new Date(saturday.getTime() + 86400000);
   const months = ["yanvarya", "fevralya", "marta", "aprelya", "maya", "iyunya", "iyulya", "avgusta", "sentyabrya", "oktyabrya", "noyabrya", "dekabrya"];
   const slug = saturday.getUTCDate() + "-" + sunday.getUTCDate() + "-" + months[saturday.getUTCMonth()] + "-" + saturday.getUTCFullYear();
   return { saturday: saturday.toISOString().slice(0, 10), sunday: sunday.toISOString().slice(0, 10), url: "https://www.kp.ru/afisha/msk/obzory/kuda-shodit-v-moskve-na-vykhodnye/luchshie-idei-uikenda-" + slug + "/" };
 }
-async function previewAfishaPages() {
-  const kpWeekend = getUpcomingWeekendKpUrl();
+function getUpcomingWeekendKpUrl(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const part = (type: string) => Number(parts.find(item => item.type === type)?.value || 0);
+  const localDate = new Date(Date.UTC(part("year"), part("month") - 1, part("day")));
+  const daysUntilSaturday = (6 - localDate.getUTCDay() + 7) % 7 || 7;
+  return buildKpWeekendUrl(new Date(localDate.getTime() + daysUntilSaturday * 86400000));
+}
+async function previewAfishaPages(testWeekend?: string) {
+  let kpWeekend;
+  if (testWeekend) {
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(testWeekend)) throw new Error("weekend must use YYYY-MM-DD format");
+    const saturday = new Date(testWeekend + "T00:00:00.000Z");
+    if (Number.isNaN(saturday.getTime()) || saturday.toISOString().slice(0, 10) !== testWeekend || saturday.getUTCDay() !== 6) {
+      throw new Error("weekend must be a valid Saturday date");
+    }
+    kpWeekend = buildKpWeekendUrl(saturday);
+  } else {
+    kpWeekend = getUpcomingWeekendKpUrl();
+  }
   const sources = [
     { name: "КП Афиша", url: kpWeekend.url, mode: "article" },
     { name: "The City", url: "https://thecity.m24.ru/air", mode: "listing" }
