@@ -990,8 +990,9 @@ async function collectAllPoliticsSources(env: Env) {
 
   // Переводим просроченные необработанные материалы в expired и сразу удаляем
   // их из очереди: они больше не участвуют в оценке и публикации.
-  await env.DB.prepare("UPDATE politics_queue SET status='expired',last_error='Старше допустимого окна публикации (24 часа)',updated_at=CURRENT_TIMESTAMP WHERE status='pending' AND published_at IS NOT NULL AND published_at < ?").bind(new Date(effectiveSince3h).toISOString()).run();
-  const expiredCleanup = await env.DB.prepare("DELETE FROM politics_queue WHERE status='expired'").run();
+  const queueExpiryCutoff = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+  await env.DB.prepare("UPDATE politics_queue SET status='expired',last_error='Старше допустимого окна публикации (24 часа)',updated_at=CURRENT_TIMESTAMP WHERE status='pending' AND published_at IS NOT NULL AND published_at < ?").bind(queueExpiryCutoff).run();
+  const expiredCleanup = await env.DB.prepare("DELETE FROM politics_queue WHERE status='expired' OR (published_at IS NOT NULL AND published_at < ?)").bind(queueExpiryCutoff).run();
   const expiredDeleted = Number(expiredCleanup.meta?.changes || 0);
 
   const dedupSince = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
@@ -1024,8 +1025,13 @@ async function collectAllPoliticsSources(env: Env) {
     unique.push(c);
   }
 
-  if (unique.length) {
-    const insertStatements = unique.map(c =>
+  const backlogBeforeIntake = await env.DB.prepare("SELECT COUNT(*) AS count FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NULL").first() as any;
+  const intakeBacklog = Number(backlogBeforeIntake?.count || 0);
+  const INTAKE_LIMIT = intakeBacklog >= 30 ? 10 : 30;
+  const intakeCandidates = unique.slice(0, INTAKE_LIMIT);
+  const deferredByBackpressure = Math.max(0, unique.length - intakeCandidates.length);
+  if (intakeCandidates.length) {
+    const insertStatements = intakeCandidates.map(c =>
       env.DB.prepare("INSERT OR IGNORE INTO politics_queue (source_url,source_name,raw_title,raw_content,published_at,status) VALUES (?,?,?,?,?,'pending')")
         .bind(c.url, c.source, c.title, c.text, c.publishedAt)
     );
@@ -1035,7 +1041,7 @@ async function collectAllPoliticsSources(env: Env) {
     }
   }
 
-  const SCORE_BATCH_LIMIT = 30;
+  const SCORE_BATCH_LIMIT = 50;
   const unscored = await env.DB.prepare("SELECT id,source_name,raw_title,raw_content,published_at FROM politics_queue WHERE status='pending' AND attempts<3 AND priority_score IS NULL ORDER BY published_at DESC,id DESC LIMIT ?").bind(SCORE_BATCH_LIMIT).all();
   const scoreRows: any[] = unscored.results || [];
   let scoredThisRun = 0;
@@ -1058,7 +1064,7 @@ async function collectAllPoliticsSources(env: Env) {
         const response = await fetch("https://api.deepseek.com/chat/completions", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.DEEPSEEK_API_KEY },
-          body: JSON.stringify({ model: "deepseek-flash", thinking: { type: "disabled" }, messages: [{ role: "user", content: prompt }], temperature: 0.1, max_tokens: 3000 })
+          body: JSON.stringify({ model: "deepseek-flash", thinking: { type: "disabled" }, messages: [{ role: "user", content: prompt }], temperature: 0.1, max_tokens: 6000 })
         });
         if (!response.ok) throw new Error("Priority AI HTTP " + response.status + ": " + (await response.text()).slice(0, 700));
         const data: any = await response.json();
@@ -1158,7 +1164,7 @@ async function collectAllPoliticsSources(env: Env) {
     unique_after_dedup: unique.length,
     duplicates: { exact_source_url: exactDuplicates, same_story: storyDuplicates },
     ranking: { scored_this_run: scoredThisRun, scoring_batch_limit: SCORE_BATCH_LIMIT, ranked_pending: Number(rankedPending?.count || 0), unscored_pending: remainingUnscored, publication_paused: publicationPaused, scoring_error: scoringError, scoring_details: scoringDetails },
-    queue: { newly_queued: queued, already_queued: alreadyQueued, processed_this_run: (batch.results || []).length, pending: Number(pending?.count || 0), failed: Number(failed?.count || 0), expired_deleted: expiredDeleted, batch_limit: 5, processing_order: "published_at_desc_then_priority_score_desc" },
+    queue: { newly_queued: queued, already_queued: alreadyQueued, deferred_by_backpressure: deferredByBackpressure, intake_limit: INTAKE_LIMIT, intake_backlog_before_run: intakeBacklog, processed_this_run: (batch.results || []).length, pending: Number(pending?.count || 0), failed: Number(failed?.count || 0), expired_deleted: expiredDeleted, batch_limit: 5, processing_order: "published_at_desc_then_priority_score_desc" },
     published, rejected, aiErrors, articleFetchErrors, politics_deduplication: politicsDeduplication, by_source: bySource, error_details: errorDetails
   };
 }
