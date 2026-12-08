@@ -1470,7 +1470,7 @@ async function collectAllPoliticsSources(env: Env) {
     unique.push(c);
   }
 
-  const INTAKE_LIMIT = 3;
+  const INTAKE_LIMIT = 6;
   unique.sort((a, b) => b.publishedMs - a.publishedMs);
   const intakeCandidates = unique.slice(0, INTAKE_LIMIT);
   const deferredByBackpressure = Math.max(0, unique.length - intakeCandidates.length);
@@ -1501,7 +1501,7 @@ async function getActivePoliticsBatch(env: Env): Promise<string> {
 
 async function scorePoliticsBatch(env: Env) {
   const cutoff = new Date(Date.now()-60*60*1000).toISOString();
-  const rowsResult = await env.DB.prepare("SELECT id,batch_id,source_name,raw_title,raw_content,published_at FROM politics_fresh_queue WHERE status='pending' AND attempts<3 AND priority_score IS NULL AND published_at>=? ORDER BY published_at DESC,id DESC LIMIT 3")
+  const rowsResult = await env.DB.prepare("SELECT id,batch_id,source_name,raw_title,raw_content,published_at FROM politics_fresh_queue WHERE status='pending' AND attempts<3 AND priority_score IS NULL AND published_at>=? ORDER BY published_at DESC,id DESC LIMIT 6")
     .bind(cutoff).all();
   const rows: any[] = rowsResult.results || [];
   if (!rows.length) return { stage: "scoring", selected: 0, scored: 0, reason: "Нет свежих материалов для оценки" };
@@ -1526,8 +1526,8 @@ async function scorePoliticsBatch(env: Env) {
 
 async function publishPoliticsBatch(env: Env) {
   const cutoff=new Date(Date.now()-60*60*1000).toISOString();
-  const rowsResult=await env.DB.prepare("SELECT id,batch_id,source_url,source_name,raw_title,published_at,priority_score,attempts FROM politics_fresh_queue WHERE status='pending' AND attempts<3 AND priority_score IS NOT NULL AND published_at>=? ORDER BY priority_score DESC,published_at DESC,id DESC LIMIT 3").bind(cutoff).all();
-  const rows:any[]=rowsResult.results||[]; let published=0,rejected=0,errors=0; const details:any[]=[];
+  const rowsResult=await env.DB.prepare("SELECT id,batch_id,source_url,source_name,raw_title,published_at,priority_score,attempts FROM politics_fresh_queue WHERE status='pending' AND attempts<3 AND priority_score IS NOT NULL AND published_at>=? ORDER BY priority_score DESC,published_at DESC,id DESC LIMIT 6").bind(cutoff).all();
+  const rows:any[]=rowsResult.results||[]; let published=0,publishedPolitics=0,publishedInternational=0,rejected=0,errors=0; const details:any[]=[];
   for(const row of rows){
     try{
       const sourceText=await fetchFullArticleText(String(row.source_url));
@@ -1555,6 +1555,7 @@ async function publishPoliticsBatch(env: Env) {
         env.DB.prepare("UPDATE politics_fresh_queue SET status='published',raw_content=?,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(sourceText,row.id,row.batch_id)
       ]);
       published++;
+      if(targetSection==="politics") publishedPolitics++; else publishedInternational++;
     }catch(e:any){
       errors++; const reason=String(e?.message||e).slice(0,900);
       await env.DB.prepare("UPDATE politics_fresh_queue SET attempts=attempts+1,last_error=?,updated_at=CURRENT_TIMESTAMP,status=CASE WHEN attempts+1>=3 THEN 'failed' ELSE 'pending' END WHERE id=? AND batch_id=?").bind(reason,row.id,row.batch_id).run();
@@ -1562,7 +1563,7 @@ async function publishPoliticsBatch(env: Env) {
     }
   }
   const dedup=await deduplicatePoliticsNews(env);
-  return {stage:"publishing",selected:rows.length,published,rejected,errors,details,deduplication:dedup};
+  return {stage:"publishing",selected:rows.length,published,published_by_section:{politics:publishedPolitics,international:publishedInternational},rejected,errors,details,deduplication:dedup};
 }
 
 // Отдельный сборщик политических публикаций РБК: читает рубрику сайта, а не RSS.
