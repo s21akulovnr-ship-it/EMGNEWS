@@ -965,7 +965,34 @@ async function previewAfishaStructure(url: string) {
       attempts.push({ profile: target.profile, requested_url: target.url, error: String(error?.message || error) });
     }
   }
-  return { attempts, selected_profile: best?.profile || null, selected_url: best?.final_url || null, ...(best || {}) };
+  let readerDiagnostic: any = null;
+  try {
+    const readerUrl = "https://r.jina.ai/" + url;
+    const readerResponse = await fetch(readerUrl, {
+      headers: {
+        "Accept": "text/plain",
+        "X-Timeout": "30",
+        "X-Respond-With": "markdown",
+        "X-Cache-Tolerance": "0"
+      },
+      redirect: "follow"
+    });
+    const readerText = await readerResponse.text();
+    readerDiagnostic = {
+      profile: "jina_reader",
+      requested_url: readerUrl,
+      http_status: readerResponse.status,
+      final_url: readerResponse.url,
+      content_type: readerResponse.headers.get("content-type") || "",
+      text_length: readerText.length,
+      has_article_title: /30 лучших идей|куда сходить на выходных/i.test(readerText),
+      has_event_sections: /## .{4,}/.test(readerText),
+      text_preview: readerText.slice(0, 6000)
+    };
+  } catch (error: any) {
+    readerDiagnostic = { profile: "jina_reader", error: String(error?.message || error) };
+  }
+  return { attempts, reader_attempt: readerDiagnostic, selected_profile: best?.profile || null, selected_url: best?.final_url || null, ...(best || {}) };
 }
 
 function buildKpWeekendUrl(saturday: Date) {
