@@ -1158,7 +1158,7 @@ async function collectAllPoliticsSources(env: Env) {
     unique_after_dedup: unique.length,
     duplicates: { exact_source_url: exactDuplicates, same_story: storyDuplicates },
     ranking: { scored_this_run: scoredThisRun, scoring_batch_limit: SCORE_BATCH_LIMIT, ranked_pending: Number(rankedPending?.count || 0), unscored_pending: remainingUnscored, publication_paused: publicationPaused, scoring_error: scoringError, scoring_details: scoringDetails },
-    queue: { newly_queued: queued, already_queued: alreadyQueued, processed_this_run: (batch.results || []).length, pending: Number(pending?.count || 0), failed: Number(failed?.count || 0), batch_limit: 5, processing_order: "published_at_desc_then_priority_score_desc" },
+    queue: { newly_queued: queued, already_queued: alreadyQueued, processed_this_run: (batch.results || []).length, pending: Number(pending?.count || 0), failed: Number(failed?.count || 0), expired_deleted: expiredDeleted, batch_limit: 5, processing_order: "published_at_desc_then_priority_score_desc" },
     published, rejected, aiErrors, articleFetchErrors, politics_deduplication: politicsDeduplication, by_source: bySource, error_details: errorDetails
   };
 }
