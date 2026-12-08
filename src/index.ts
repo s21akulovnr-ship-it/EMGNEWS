@@ -1076,15 +1076,21 @@ async function previewAfishaPages(testWeekend?: string) {
     });
     const xml = await rssResponse.text();
     const decode = (value: string) => String(value || "")
-      .replace(/<!\\[CDATA\\[|\\]\\]>/g, "")
+      .replace(/<!\[CDATA\[|\]\]>/g, "")
       .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")
       .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-      .replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
-    const items = [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].map(match => {
+      .replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    const items = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map(match => {
       const body = match[1];
       const field = (tag: string) => {
-        const found = body.match(new RegExp("<" + tag + "(?:\\\\s[^>]*)?>([\\s\\S]*?)<\\\\/" + tag + ">", "i"));
-        return found ? decode(found[1]) : "";
+        const openTag = new RegExp("<" + tag + "(?:\\s[^>]*)?>", "i");
+        const closeTag = new RegExp("</" + tag + "\\s*>", "i");
+        const open = body.match(openTag);
+        if (!open || open.index === undefined) return "";
+        const from = open.index + open[0].length;
+        const rest = body.slice(from);
+        const close = rest.match(closeTag);
+        return close && close.index !== undefined ? decode(rest.slice(0, close.index)) : "";
       };
       return { title: field("title"), link: field("link"), pubDate: field("pubDate"), description: field("description") };
     });
