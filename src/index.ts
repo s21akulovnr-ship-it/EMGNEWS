@@ -897,7 +897,7 @@ async function previewAfishaPages() {
             const href = element.getAttribute("href") || "";
             try {
               const parsed = new URL(href, base);
-              if (parsed.hostname === base.hostname && /^\\/articles\\//.test(parsed.pathname)) {
+              if (parsed.hostname === base.hostname && parsed.pathname.startsWith("/articles/")) {
                 const normalized = parsed.origin + parsed.pathname;
                 if (!found.includes(normalized)) found.push(normalized);
               }
