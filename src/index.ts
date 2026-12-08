@@ -1539,6 +1539,7 @@ async function publishPoliticsBatch(env: Env) {
       }
       // Зарубежная политика без упоминания России публикуется в «Международном».
       const targetSection = hasRussiaReference(String(row.raw_title||"") + " " + sourceText) ? "politics" : "international";
+      const targetCategory = targetSection === "international" ? "Международное" : ai.category;
       const checked=await verifyPoliticalCopy(ai.title,ai.text,sourceText,env.DEEPSEEK_API_KEY);
       if(!checked.publish){
         const reason = "Материал не прошёл независимую проверку фактов";
@@ -1549,7 +1550,7 @@ async function publishPoliticsBatch(env: Env) {
         await env.DB.prepare("UPDATE politics_fresh_queue SET status='duplicate',last_error='Дубликат после редакторской обработки',updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(row.id,row.batch_id).run(); continue;
       }
       await env.DB.batch([
-        env.DB.prepare("INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,?,?,1,'published')").bind(checked.title,checked.content,row.raw_title,sourceText,row.source_url,row.source_name,ai.category,targetSection,row.published_at||new Date().toISOString()),
+        env.DB.prepare("INSERT INTO news (title,content,raw_title,raw_content,source_url,source_name,category,section,published_at,processed,editorial_status) VALUES (?,?,?,?,?,?,?,?,?,1,'published')").bind(checked.title,checked.content,row.raw_title,sourceText,row.source_url,row.source_name,targetCategory,targetSection,row.published_at||new Date().toISOString()),
         env.DB.prepare("UPDATE politics_fresh_queue SET status='published',raw_content=?,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND batch_id=?").bind(sourceText,row.id,row.batch_id)
       ]);
       published++;
