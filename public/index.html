@@ -44,7 +44,14 @@
     h2{font:700 clamp(28px,4vw,39px)/1.1 var(--serif);letter-spacing:-.04em;margin:0}
     .refresh{border:1px solid var(--line);background:transparent;color:var(--green);border-radius:99px;padding:10px 15px;font:600 12px var(--sans);cursor:pointer;transition:.2s}
     .refresh:hover{background:#dceaf6;border-color:#dceaf6;transform:translateY(-2px)}
-    .date-nav{display:flex;align-items:center;gap:10px;margin:0 0 22px}\n    .date-nav button{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:99px;min-width:42px;height:40px;font:600 16px var(--sans);cursor:pointer}\n    .date-nav button:disabled{opacity:.35;cursor:default}\n    .date-nav input{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;padding:10px 13px;font:12px var(--sans);min-width:0}\n    .date-nav .date-caption{font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}\n    .day-divider{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:14px 0 2px;color:var(--muted);font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase}\n    .day-divider:after{content:\"\";height:1px;background:var(--line);flex:1}\n    .feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .date-nav{display:flex;align-items:center;gap:10px;margin:0 0 22px}
+    .date-nav button{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:99px;min-width:42px;height:40px;font:600 16px var(--sans);cursor:pointer}
+    .date-nav button:disabled{opacity:.35;cursor:default}
+    .date-nav input{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;padding:10px 13px;font:12px var(--sans);min-width:0}
+    .date-nav .date-caption{font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+    .day-divider{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:14px 0 2px;color:var(--muted);font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase}
+    .day-divider:after{content:"";height:1px;background:var(--line);flex:1}
+    .feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
     .card{min-width:0;position:relative;background:var(--white);border:1px solid var(--line);border-radius:4px;padding:25px 25px 23px;display:flex;flex-direction:column;min-height:230px;transition:transform .22s,border-color .22s,box-shadow .22s}
     .card:hover{transform:translateY(-4px);border-color:#9aa99b;box-shadow:0 12px 28px rgba(23,35,30,.07)}
     .card:first-child{grid-column:1/-1;min-height:300px;padding:34px 38px;background:#0b4778;color:var(--white);border-color:#0b4778}
@@ -53,7 +60,12 @@
     .card:first-child .category{background:#ffffff;color:#0b4778}
     .card:first-child 
     
-    .meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--muted);font:10px var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-bottom:15px}\n    .meta-date{color:var(--muted);font:11px var(--sans);letter-spacing:0;text-transform:none}\n    .source-link{display:inline-block;margin-top:18px;color:var(--green);font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:underline;text-decoration-color:#d52f32;text-underline-offset:4px}\n    .card:first-child .source-link{color:#fff}\n    .title-text{display:block;font:700 clamp(21px,2.4vw,27px)/1.2 var(--serif);letter-spacing:-.025em;margin:0 0 12px}\n    .card:first-child .title-text{font-size:clamp(29px,4vw,43px);max-width:850px}
+    .meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--muted);font:10px var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-bottom:15px}
+    .meta-date{color:var(--muted);font:11px var(--sans);letter-spacing:0;text-transform:none}
+    .source-link{display:inline-block;margin-top:18px;color:var(--green);font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:underline;text-decoration-color:#d52f32;text-underline-offset:4px}
+    .card:first-child .source-link{color:#fff}
+    .title-text{display:block;font:700 clamp(21px,2.4vw,27px)/1.2 var(--serif);letter-spacing:-.025em;margin:0 0 12px}
+    .card:first-child .title-text{font-size:clamp(29px,4vw,43px);max-width:850px}
     .category{display:inline-flex;align-items:center;background:#e7eef5;color:#0b4778;border-radius:99px;padding:4px 9px;font:10px var(--mono);letter-spacing:.04em}
     .meta-dot{width:3px;height:3px;border-radius:50%;background:var(--orange)}
     .title-link{display:block;text-decoration:none;font:700 clamp(21px,2.4vw,27px)/1.2 var(--serif);letter-spacing:-.025em;margin:0 0 12px;transition:color .2s}
@@ -78,7 +90,9 @@
       .card,.card:first-child{grid-column:auto;min-height:0;padding:23px 20px}
       .card:first-child .title-link{font-size:27px}
       .title-link{font-size:23px}
-      .section-head{align-items:center}\n      .date-nav{flex-wrap:wrap}\n      .date-nav input{flex:1;max-width:220px}
+      .section-head{align-items:center}
+      .date-nav{flex-wrap:wrap}
+      .date-nav input{flex:1;max-width:220px}
       .footer-inner{flex-direction:column;gap:7px}
     }
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
@@ -113,7 +127,13 @@
       </div>
       <button class="refresh" id="refresh-button" type="button">↻ Обновить</button>
     </div>
-    <div class="date-nav" aria-label="Выбор даты новостей">\n      <button id="previous-day" type="button" aria-label="Предыдущий день">←</button>\n      <span class="date-caption" id="selected-date-label">Сегодня</span>\n      <label class="date-caption" for="date-picker">Выбрать дату</label>\n      <input id="date-picker" type="date" aria-label="Выбрать дату новостей">\n    </div>\n    <section id="feed-container" class="feed" aria-live="polite">
+    <div class="date-nav" aria-label="Выбор даты новостей">
+      <button id="previous-day" type="button" aria-label="Предыдущий день">←</button>
+      <span class="date-caption" id="selected-date-label">Сегодня</span>
+      <label class="date-caption" for="date-picker">Выбрать дату</label>
+      <input id="date-picker" type="date" aria-label="Выбрать дату новостей">
+    </div>
+    <section id="feed-container" class="feed" aria-live="polite">
       <div class="loader">Собираем интересное…</div>
     </section>
   </main>
