@@ -22,7 +22,7 @@
     a{color:inherit}
     .topline{height:7px;background:linear-gradient(90deg,#0b4778 0%,#17629a 72%,#d52f32 72%,#d52f32 100%)}
     .wrap{width:min(1120px,calc(100% - 48px));margin:0 auto}
-    header{padding:25px 0 0}
+    header{width:100%;padding:25px 0 0;background:#fff}\n    .masthead,.hero{width:min(1120px,calc(100% - 48px));margin-left:auto;margin-right:auto}
     .masthead{display:flex;align-items:center;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--line)}
     .brand{display:flex;align-items:center;text-decoration:none;min-width:0;background:#fff;padding:7px 10px;border-radius:3px}
     .brand-logo{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
@@ -44,11 +44,13 @@
     h2{font:700 clamp(28px,4vw,39px)/1.1 var(--serif);letter-spacing:-.04em;margin:0}
     .refresh{border:1px solid var(--line);background:transparent;color:var(--green);border-radius:99px;padding:10px 15px;font:600 12px var(--sans);cursor:pointer;transition:.2s}
     .refresh:hover{background:#dceaf6;border-color:#dceaf6;transform:translateY(-2px)}
-    .date-nav{display:flex;align-items:center;gap:10px;margin:0 0 22px}
-    .date-nav button{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:99px;min-width:42px;height:40px;font:600 16px var(--sans);cursor:pointer}
-    .date-nav button:disabled{opacity:.35;cursor:default}
-    .date-nav input{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;padding:10px 13px;font:12px var(--sans);min-width:0}
-    .date-nav .date-caption{font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+    .date-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 22px}
+    .date-nav button{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:50%;width:42px;height:42px;min-width:42px;font:600 17px var(--sans);cursor:pointer}
+    .date-nav button:disabled{opacity:.3;cursor:default}
+    .date-nav .date-caption{min-width:150px;text-align:center;font:600 13px var(--sans);color:var(--ink)}
+    .date-nav input{width:42px;height:42px;border:1px solid var(--line);border-radius:50%;background:#fff;color:transparent;padding:8px;cursor:pointer}
+    .date-nav input::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.75}
+    .date-nav input:focus{outline:2px solid #17629a;outline-offset:2px}
     .day-divider{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:14px 0 2px;color:var(--muted);font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase}
     .day-divider:after{content:"";height:1px;background:var(--line);flex:1}
     .feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -60,7 +62,7 @@
     .card:first-child .category{background:#ffffff;color:#0b4778}
     .card:first-child 
     
-    .meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--muted);font:10px var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-bottom:15px}
+    .meta{display:flex;align-items:center;gap:17px;flex-wrap:wrap;color:var(--muted);font:10px var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-bottom:15px}
     .meta-date{color:var(--muted);font:11px var(--sans);letter-spacing:0;text-transform:none}
     .source-link{display:inline-block;margin-top:18px;color:var(--green);font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:underline;text-decoration-color:#d52f32;text-underline-offset:4px}
     .card:first-child .source-link{color:#fff}
@@ -82,7 +84,7 @@
     .footer-inner{display:flex;justify-content:space-between;gap:20px}
     @media(max-width:700px){
       .wrap{width:min(100% - 32px,560px)}
-      header{padding-top:17px}.edition{font-size:9px}.brand-logo{width:132px;max-height:56px}
+      header{padding-top:17px}.masthead,.hero{width:calc(100% - 32px)}.edition{font-size:9px}.brand-logo{width:132px;max-height:56px}
       .hero{padding:49px 0 39px}.hero:after{right:-55px;top:22px;font-size:190px;opacity:.65}
       .hero-inner{max-width:92%}h1{font-size:clamp(38px,11vw,70px);letter-spacing:-.075em;line-height:.98;max-width:100%;overflow-wrap:normal}
       .hero-copy{font-size:15px;max-width:420px}
@@ -91,8 +93,9 @@
       .card:first-child .title-link{font-size:27px}
       .title-link{font-size:23px}
       .section-head{align-items:center}
-      .date-nav{flex-wrap:wrap}
-      .date-nav input{flex:1;max-width:220px}
+      .date-nav{gap:9px}
+      .date-nav .date-caption{min-width:112px;font-size:12px}
+      .date-nav input{flex:0 0 42px;max-width:42px}
       .footer-inner{flex-direction:column;gap:7px}
     }
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
@@ -100,7 +103,7 @@
 </head>
 <body>
   <div class="topline"></div>
-  <header class="wrap">
+  <header>
     <div class="masthead">
       <a class="brand" href="/" aria-label="Европейская медиагруппа — Европейские бантики">
         <img class="brand-logo" src="/Emg_logo.png" alt="Европейская медиагруппа">
@@ -130,8 +133,8 @@
     <div class="date-nav" aria-label="Выбор даты новостей">
       <button id="previous-day" type="button" aria-label="Предыдущий день">←</button>
       <span class="date-caption" id="selected-date-label">Сегодня</span>
-      <label class="date-caption" for="date-picker">Выбрать дату</label>
-      <input id="date-picker" type="date" aria-label="Выбрать дату новостей">
+      <button id="next-day" type="button" aria-label="Следующий день">→</button>
+      <input id="date-picker" type="date" aria-label="Открыть календарь и выбрать дату">
     </div>
     <section id="feed-container" class="feed" aria-live="polite">
       <div class="loader">Собираем интересное…</div>
@@ -175,6 +178,8 @@
       document.getElementById('selected-date-label').textContent=diff===0?'Сегодня':diff===1?'Вчера':selectedDate.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
       document.getElementById('date-picker').value=dateKey(selectedDate);
       document.getElementById('previous-day').disabled=diff>=3650;
+      document.getElementById('next-day').disabled=diff<=0;
+      document.getElementById('date-picker').max=dateKey(today);
     }
     function formatDate(value) {
       if (!value) return '';
@@ -279,6 +284,10 @@
     }
     document.getElementById('previous-day').addEventListener('click',()=>{
       selectedDate.setDate(selectedDate.getDate()-1); updateDateControls(); loadNews(false);
+    });
+    document.getElementById('next-day').addEventListener('click',()=>{
+      const today=new Date(); today.setHours(0,0,0,0);
+      if(selectedDate<today){selectedDate.setDate(selectedDate.getDate()+1);updateDateControls();loadNews(false);}
     });
     document.getElementById('date-picker').addEventListener('change',event=>{
       if(!event.target.value) return;
