@@ -137,6 +137,28 @@ function isSubstantiveSourceText(title: string, sourceText: string): boolean {
   return true;
 }
 
+
+// Жёсткий тематический фильтр «Бантиков»: болезни, смерть и тяжёлые темы не публикуются.
+function isBantikiSensitiveTopic(title: string, sourceText: string): boolean {
+  const value = (String(title || "") + " " + String(sourceText || ""))
+    .toLowerCase().replace(/ё/g, "е").replace(/[^\\p{L}\\p{N}]+/gu, " ");
+  const blocked = [
+    "болезн", "заболеван", "болеет", "больной", "больные", "болезни",
+    "смерт", "умер", "умерла", "умерли", "погиб", "погибла", "погибли",
+    "скончал", "убийств", "убит", "жертв", "пострад", "ранен", "травм",
+    "бесплод", "фертильн", "онколог", "опухол", "злокачествен", "доброкачественн опух",
+    "рак", "раков", "лейкем", "лейкоз", "метастаз", "химиотерап",
+    "диагноз", "лечение", "лечен", "терапи", "симптом", "пациент",
+    "больниц", "госпитал", "операци", "эпидеми", "инфекц", "вирус",
+    "инсульт", "инфаркт", "деменц", "альцгеймер", "паркинсон",
+    "депресс", "суицид", "самоубий", "психическ расстрой",
+    "cancer", "tumor", "tumour", "disease", "illness", "death", "died",
+    "dead", "fatal", "infertility", "diagnosis", "treatment", "patient",
+    "hospital", "epidemic", "infection", "suicide", "dementia"
+  ];
+  return blocked.some(term => value.includes(term));
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -424,6 +446,36 @@ export default {
           requested: sourceUrls.length,
           deleted,
           urls: sourceUrls
+        }), { headers: { "Content-Type": "application/json" } });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
+    if (url.pathname === '/api/remove-sensitive-bantiki-news') {
+      try {
+        if (url.searchParams.get('confirm') !== 'REMOVE-SENSITIVE-BANTIKI') {
+          return new Response(JSON.stringify({ success: false, error: "Добавьте confirm=REMOVE-SENSITIVE-BANTIKI" }), {
+            status: 400, headers: { "Content-Type": "application/json" }
+          });
+        }
+        const rows = await env.DB.prepare(
+          "SELECT id, title, content, raw_title, raw_content FROM news WHERE section = 'bantiki'"
+        ).all();
+        const ids = (rows.results || []).filter((row: any) =>
+          isBantikiSensitiveTopic(String(row.raw_title || row.title || ""), String(row.raw_content || row.content || ""))
+        ).map((row: any) => Number(row.id)).filter((id: number) => Number.isFinite(id));
+        if (ids.length) {
+          const statements = ids.map((id: number) => env.DB.prepare("DELETE FROM news WHERE id = ? AND section = 'bantiki'").bind(id));
+          await env.DB.batch(statements);
+        }
+        return new Response(JSON.stringify({
+          success: true,
+          task: "remove_sensitive_bantiki_news",
+          deleted_news: ids.length,
+          editorial_filter_enabled: true
         }), { headers: { "Content-Type": "application/json" } });
       } catch (e: any) {
         return new Response(JSON.stringify({ success: false, error: e.message }), {
@@ -804,7 +856,7 @@ section="politics" — если главная тема: политика, го�
 section="bantiki" — ТОЛЬКО если это достоверная необычная, удивительная, забавная или познавательная история, вызывающая эффект «Ничего себе!». Подходят: научные открытия и достоверные археологические загадки; необычные явления природы и истории животных; культура и история с неожиданным сюжетом; технологии и изобретения; необычные человеческие истории; забавные случаи, ошибки и совпадения; необычные инициативы жителей, самоорганизация и социальные проекты; нестандартные городские инициативы, если сама история действительно необычна.
 Материалы, которые не относятся к политике, международной политике или «Бантикам», не публикуй: верни section="review" и publish=false. Не отправляй обычную экономическую, бытовую, спортивную или криминальную хронику в политические разделы только из-за упоминания чиновника или страны.
 section="review" и publish=false — если исходника недостаточно, факты нельзя надёжно изложить или материал вообще не является пригодной новостью. Не отправляй такую запись в публичные разделы.
-ОБЯЗАТЕЛЬНО НЕ ПУБЛИКОВАТЬ в «Бантиках»: обычную новостную хронику; сообщения о ранениях, гибели, атаках БПЛА, обстрелах и военных инцидентах; бытовые происшествия; обычную криминальную хронику; трагедии; рутинные финансовые, биржевые и корпоративные новости; обычные заявления, отчёты и административную рутину; обычные спортивные результаты; погоду и болезни; сплетни и обычные скандалы знаменитостей.
+СТРОГИЙ ЗАПРЕТ ДЛЯ «БАНТИКОВ»: не публикуй материалы о болезнях, заболеваниях, медицинских диагнозах, симптомах, лечении, лекарствах, пациентах, больницах, бесплодии, фертильности, онкологии, раке, опухолях, эпидемиях, инфекциях, психических расстройствах, а также о смерти, гибели, убийствах, жертвах, ранениях, травмах и любых трагических или печальных событиях. Запрет действует даже тогда, когда материал оформлен как научное открытие, исследование или позитивный прогресс медицины. Не пытайся смягчить такую тему пересказом: верни publish=false, section="review", interest_score=0. Если в материале одновременно есть интересное открытие и запрещённая медицинская/трагическая тема, отклоняй материал целиком.\nОБЯЗАТЕЛЬНО НЕ ПУБЛИКОВАТЬ в «Бантиках»: обычную новостную хронику; сообщения о ранениях, гибели, атаках БПЛА, обстрелах и военных инцидентах; бытовые происшествия; обычную криминальную хронику; трагедии; рутинные финансовые, биржевые и корпоративные новости; обычные заявления, отчёты и административную рутину; обычные спортивные результаты; погоду и болезни; сплетни и обычные скандалы знаменитостей.
 Строго запрещены мистика, паранормальные явления, НЛО без подтверждений, псевдонаука и конспирология. Допустимы только подтверждённые научные загадки и археологические тайны.
 Необычная инициатива мэра или чиновника может быть «Бантиками» только тогда, когда в центре материала — необычная общественная история, а не политическое заявление или административная рутина.
 Если не уверен, подходит ли материал для «Бантиков», выбирай section="review" и publish=false.
@@ -2004,6 +2056,11 @@ async function retryPending(env: Env) {
     attempted++;
     const rawTitle = String(row.raw_title || "");
     const rawContent = String(row.raw_content || "");
+    if (String(row.source_name || "") && isBantikiSource(String(row.source_name || "")) && isBantikiSensitiveTopic(rawTitle, rawContent)) {
+      await env.DB.prepare("UPDATE news SET editorial_status = 'rejected', processed = 0, section = 'review' WHERE id = ?").bind(row.id).run();
+      sentToReview++;
+      continue;
+    }
     if (!isSubstantiveSourceText(rawTitle, rawContent)) {
       await env.DB.prepare("UPDATE news SET editorial_status = 'review', processed = 0, section = 'review' WHERE id = ?").bind(row.id).run();
       sentToReview++;
@@ -2037,6 +2094,12 @@ async function reviewPublished(env: Env) {
   for (const row of (result.results || []) as any[]) {
     const rawTitle = String(row.raw_title || "");
     const rawContent = String(row.raw_content || "");
+    if (isBantikiSource(String(row.source_name || "")) && isBantikiSensitiveTopic(rawTitle, rawContent)) {
+      await env.DB.prepare("UPDATE news SET processed = 0, editorial_status = 'rejected', section = 'review', last_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(row.id).run();
+      checked++;
+      movedToReview++;
+      continue;
+    }
     if (!isSubstantiveSourceText(rawTitle, rawContent)) {
       await env.DB.prepare("UPDATE news SET processed = 0, editorial_status = 'review', section = 'review', last_reviewed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(row.id).run();
       checked++;
@@ -2142,6 +2205,7 @@ async function collectAndProcess(env: Env, target: "bantiki" | "politics" = "ban
             if (articleText.length > sourceText.length) sourceText = articleText;
           }
           if (!isSubstantiveSourceText(title, sourceText)) { filtered++; continue; }
+          if (section === "bantiki" && isBantikiSensitiveTopic(title, sourceText)) { filtered++; continue; }
 
           if (section === "bantiki") {
             if (!env.DEEPSEEK_API_KEY) { aiErrors++; continue; }
