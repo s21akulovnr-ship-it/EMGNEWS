@@ -141,13 +141,13 @@ function isSubstantiveSourceText(title: string, sourceText: string): boolean {
 // Жёсткий тематический фильтр «Бантиков»: болезни, смерть и тяжёлые темы не публикуются.
 function isBantikiSensitiveTopic(title: string, sourceText: string): boolean {
   const value = (String(title || "") + " " + String(sourceText || ""))
-    .toLowerCase().replace(/ё/g, "е").replace(/[^\\p{L}\\p{N}]+/gu, " ");
+    .toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9]+/gi, " ");
   const blocked = [
     "болезн", "заболеван", "болеет", "больной", "больные", "болезни",
     "смерт", "умер", "умерла", "умерли", "погиб", "погибла", "погибли",
     "скончал", "убийств", "убит", "жертв", "пострад", "ранен", "травм",
     "бесплод", "фертильн", "онколог", "опухол", "злокачествен", "доброкачественн опух",
-    "рак", "раков", "лейкем", "лейкоз", "метастаз", "химиотерап",
+    "раков", "лейкем", "лейкоз", "метастаз", "химиотерап",
     "диагноз", "лечение", "лечен", "терапи", "симптом", "пациент",
     "больниц", "госпитал", "операци", "эпидеми", "инфекц", "вирус",
     "инсульт", "инфаркт", "деменц", "альцгеймер", "паркинсон",
@@ -156,7 +156,9 @@ function isBantikiSensitiveTopic(title: string, sourceText: string): boolean {
     "dead", "fatal", "infertility", "diagnosis", "treatment", "patient",
     "hospital", "epidemic", "infection", "suicide", "dementia"
   ];
-  return blocked.some(term => value.includes(term));
+  const words = value.split(" ");
+  const standaloneCancer = words.some(word => /^рак(а|у|ом|е|и|ов|овый|овая|овые|овых)?$/.test(word));
+  return standaloneCancer || blocked.some(term => value.includes(term));
 }
 
 export default {
