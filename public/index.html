@@ -16,14 +16,34 @@
       --white:#ffffff; --serif:'Playfair Display',Georgia,serif;
       --sans:'DM Sans',Arial,sans-serif; --mono:'DM Mono',monospace;
     }
+    [data-theme="dark"]{--paper:#071f38;--paper-deep:#0b4778;--ink:#f2f7fc;--muted:#a9bfd2;--line:#245578;--green:#9bcdf0;--acid:#174f78;--orange:#f06b70;--white:#0d3151}
     *{box-sizing:border-box}
     html{scroll-behavior:smooth}
-    body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased}
+    body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
+    [data-theme="dark"] body{color-scheme:dark}
+    [data-theme="dark"] header{background:#082744}
+    [data-theme="dark"] .brand{background:#fff}
+    [data-theme="dark"] .hero:after{color:#174f78;opacity:.65}
+    [data-theme="dark"] .hero-copy{color:#c1d3e2}
+    [data-theme="dark"] .card{background:#0d3151;border-color:#245578}
+    [data-theme="dark"] .card:hover{border-color:#5b91b8;box-shadow:0 12px 28px rgba(0,0,0,.2)}
+    [data-theme="dark"] .card:first-child{background:#0b4778;border-color:#0b4778}
+    [data-theme="dark"] .card:first-child .category{background:#eaf4fc;color:#0b4778}
+    [data-theme="dark"] .summary{color:#c1d3e2}
+    [data-theme="dark"] .category{background:#174f78;color:#e5f2fc}
+    [data-theme="dark"] .date-nav button,[data-theme="dark"] .date-nav input{background:#0d3151;border-color:#356789;color:#eaf4fc}
+    [data-theme="dark"] .refresh{border-color:#356789;color:#c5e3fa}
+    [data-theme="dark"] .refresh:hover{background:#174f78;border-color:#174f78}
+    [data-theme="dark"] footer{border-color:var(--line)}
+    [data-theme="dark"] .date-nav input{color-scheme:dark}
     a{color:inherit}
     .topline{height:7px;background:linear-gradient(90deg,#0b4778 0%,#17629a 72%,#d52f32 72%,#d52f32 100%)}
     .wrap{width:min(1120px,calc(100% - 48px));margin:0 auto}
     header{width:100%;padding:25px 0 0;background:#fff}\n    .masthead,.hero{width:min(1120px,calc(100% - 48px));margin-left:auto;margin-right:auto}
-    .masthead{display:flex;align-items:center;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--line)}
+    .masthead{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+    .masthead-tools{display:flex;align-items:center;gap:16px}
+    .theme-toggle{border:1px solid var(--line);background:transparent;color:var(--green);border-radius:99px;padding:8px 12px;font:600 11px var(--sans);cursor:pointer;white-space:nowrap}
+    .theme-toggle:hover{background:var(--acid)}
     .brand{display:flex;align-items:center;text-decoration:none;min-width:0;background:#fff;padding:7px 10px;border-radius:3px}
     .brand-logo{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
     .edition{font:11px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
@@ -45,7 +65,8 @@
     .refresh{border:1px solid var(--line);background:transparent;color:var(--green);border-radius:99px;padding:10px 15px;font:600 12px var(--sans);cursor:pointer;transition:.2s}
     .refresh:hover{background:#dceaf6;border-color:#dceaf6;transform:translateY(-2px)}
     .date-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 22px}
-    .date-nav button{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:50%;width:42px;height:42px;min-width:42px;font:600 17px var(--sans);cursor:pointer}
+    .date-nav button{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:50%;width:42px;height:42px;min-width:42px;font:800 22px/1 var(--sans);cursor:pointer;display:grid;place-items:center}
+    .date-nav button:not(:disabled):hover{border-width:2px;background:var(--acid)}
     .date-nav button:disabled{opacity:.3;cursor:default}
     .date-nav .date-caption{min-width:150px;text-align:center;font:600 13px var(--sans);color:var(--ink)}
     .date-nav input{width:42px;height:42px;border:1px solid var(--line);border-radius:50%;background:#fff;color:transparent;padding:8px;cursor:pointer}
@@ -62,7 +83,7 @@
     .card:first-child .category{background:#ffffff;color:#0b4778}
     .card:first-child 
     
-    .meta{display:flex;align-items:center;gap:17px;flex-wrap:wrap;color:var(--muted);font:10px var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-bottom:15px}
+    .meta{display:flex;align-items:center;gap:25px;flex-wrap:wrap;color:var(--muted);font:10px var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-bottom:15px}
     .meta-date{color:var(--muted);font:11px var(--sans);letter-spacing:0;text-transform:none}
     .source-link{display:inline-block;margin-top:18px;color:var(--green);font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:underline;text-decoration-color:#d52f32;text-underline-offset:4px}
     .card:first-child .source-link{color:#fff}
@@ -108,7 +129,10 @@
       <a class="brand" href="/" aria-label="Европейская медиагруппа — Европейские бантики">
         <img class="brand-logo" src="/Emg_logo.png" alt="Европейская медиагруппа">
       </a>
-      <div class="edition">Журнал любопытных вещей · № 001</div>
+      <div class="masthead-tools">
+        <div class="edition">Журнал любопытных вещей · № 001</div>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Включить ночную тему">☾ Ночная</button>
+      </div>
     </div>
     <section class="hero">
       <div class="hero-inner">
@@ -132,7 +156,7 @@
     </div>
     <div class="date-nav" aria-label="Выбор даты новостей">
       <button id="previous-day" type="button" aria-label="Предыдущий день">←</button>
-      <span class="date-caption" id="selected-date-label">Сегодня</span>
+      <span class="date-caption" id="selected-date-label">13 декабря 2026</span>
       <button id="next-day" type="button" aria-label="Следующий день">→</button>
       <input id="date-picker" type="date" aria-label="Открыть календарь и выбрать дату">
     </div>
@@ -175,7 +199,7 @@
     function updateDateControls() {
       const today=new Date(); today.setHours(0,0,0,0);
       const diff=Math.round((today-selectedDate)/86400000);
-      document.getElementById('selected-date-label').textContent=diff===0?'Сегодня':diff===1?'Вчера':selectedDate.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
+      document.getElementById('selected-date-label').textContent=selectedDate.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
       document.getElementById('date-picker').value=dateKey(selectedDate);
       document.getElementById('previous-day').disabled=diff>=3650;
       document.getElementById('next-day').disabled=diff<=0;
@@ -296,6 +320,22 @@
       updateDateControls(); loadNews(false);
     });
     document.getElementById('refresh-button').addEventListener('click',()=>loadNews(false));
+    const themeButton=document.getElementById('theme-toggle');
+    function applyTheme(theme) {
+      document.documentElement.dataset.theme=theme;
+      const dark=theme==='dark';
+      themeButton.textContent=dark?'☀ Дневная':'☾ Ночная';
+      themeButton.setAttribute('aria-label',dark?'Включить дневную тему':'Включить ночную тему');
+      document.querySelector('meta[name="theme-color"]').content=dark?'#071f38':'#0b4778';
+    }
+    let savedTheme='light';
+    try { savedTheme=localStorage.getItem('bantiki-theme')==='dark'?'dark':'light'; } catch (_) {}
+    applyTheme(savedTheme);
+    themeButton.addEventListener('click',()=>{
+      const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
+      applyTheme(next);
+      try { localStorage.setItem('bantiki-theme',next); } catch (_) {}
+    });
     updateDateControls();
     loadNews(false);
   </script></body>
