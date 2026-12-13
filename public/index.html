@@ -44,7 +44,7 @@
     h2{font:700 clamp(28px,4vw,39px)/1.1 var(--serif);letter-spacing:-.04em;margin:0}
     .refresh{border:1px solid var(--line);background:transparent;color:var(--green);border-radius:99px;padding:10px 15px;font:600 12px var(--sans);cursor:pointer;transition:.2s}
     .refresh:hover{background:#dceaf6;border-color:#dceaf6;transform:translateY(-2px)}
-    .feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .date-nav{display:flex;align-items:center;gap:10px;margin:0 0 22px}\n    .date-nav button{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:99px;min-width:42px;height:40px;font:600 16px var(--sans);cursor:pointer}\n    .date-nav button:disabled{opacity:.35;cursor:default}\n    .date-nav input{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;padding:10px 13px;font:12px var(--sans);min-width:0}\n    .date-nav .date-caption{font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}\n    .day-divider{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:14px 0 2px;color:var(--muted);font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase}\n    .day-divider:after{content:\"\";height:1px;background:var(--line);flex:1}\n    .feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
     .card{min-width:0;position:relative;background:var(--white);border:1px solid var(--line);border-radius:4px;padding:25px 25px 23px;display:flex;flex-direction:column;min-height:230px;transition:transform .22s,border-color .22s,box-shadow .22s}
     .card:hover{transform:translateY(-4px);border-color:#9aa99b;box-shadow:0 12px 28px rgba(23,35,30,.07)}
     .card:first-child{grid-column:1/-1;min-height:300px;padding:34px 38px;background:#0b4778;color:var(--white);border-color:#0b4778}
@@ -53,7 +53,7 @@
     .card:first-child .category{background:#ffffff;color:#0b4778}
     .card:first-child 
     
-    .meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--muted);font:10px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding-right:35px;margin-bottom:15px}
+    .meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--muted);font:10px var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-bottom:15px}\n    .meta-date{color:var(--muted);font:11px var(--sans);letter-spacing:0;text-transform:none}\n    .source-link{display:inline-block;margin-top:18px;color:var(--green);font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:underline;text-decoration-color:#d52f32;text-underline-offset:4px}\n    .card:first-child .source-link{color:#fff}\n    .title-text{display:block;font:700 clamp(21px,2.4vw,27px)/1.2 var(--serif);letter-spacing:-.025em;margin:0 0 12px}\n    .card:first-child .title-text{font-size:clamp(29px,4vw,43px);max-width:850px}
     .category{display:inline-flex;align-items:center;background:#e7eef5;color:#0b4778;border-radius:99px;padding:4px 9px;font:10px var(--mono);letter-spacing:.04em}
     .meta-dot{width:3px;height:3px;border-radius:50%;background:var(--orange)}
     .title-link{display:block;text-decoration:none;font:700 clamp(21px,2.4vw,27px)/1.2 var(--serif);letter-spacing:-.025em;margin:0 0 12px;transition:color .2s}
@@ -72,13 +72,13 @@
       .wrap{width:min(100% - 32px,560px)}
       header{padding-top:17px}.edition{font-size:9px}.brand-logo{width:132px;max-height:56px}
       .hero{padding:49px 0 39px}.hero:after{right:-55px;top:22px;font-size:190px;opacity:.65}
-      .hero-inner{max-width:92%}h1{font-size:clamp(55px,15vw,82px)}
+      .hero-inner{max-width:92%}h1{font-size:clamp(38px,11vw,70px);letter-spacing:-.075em;line-height:.98;max-width:100%;overflow-wrap:normal}
       .hero-copy{font-size:15px;max-width:420px}
       .feed{grid-template-columns:1fr;gap:11px}
       .card,.card:first-child{grid-column:auto;min-height:0;padding:23px 20px}
-      .card:first-child .title-link{font-size:29px}
+      .card:first-child .title-link{font-size:27px}
       .title-link{font-size:23px}
-      .section-head{align-items:center}
+      .section-head{align-items:center}\n      .date-nav{flex-wrap:wrap}\n      .date-nav input{flex:1;max-width:220px}
       .footer-inner{flex-direction:column;gap:7px}
     }
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
@@ -96,7 +96,7 @@
     <section class="hero">
       <div class="hero-inner">
         <div class="eyebrow">Мир интереснее, чем кажется</div>
-        <h1>ЕВРОПЕЙСКИЕ<br><em>БАНТИКИ.</em></h1>
+        <h1>ЕВРОПЕЙСКИЕ<br><em>БАНТИКИ</em></h1>
         <p class="hero-copy">Необычные открытия, странные совпадения, удивительные места и истории, которые хочется пересказать за ужином.</p>
         <div class="hero-bottom">
           <span class="hero-pill">Лента удивительного</span>
@@ -113,7 +113,7 @@
       </div>
       <button class="refresh" id="refresh-button" type="button">↻ Обновить</button>
     </div>
-    <section id="feed-container" class="feed" aria-live="polite">
+    <div class="date-nav" aria-label="Выбор даты новостей">\n      <button id="previous-day" type="button" aria-label="Предыдущий день">←</button>\n      <span class="date-caption" id="selected-date-label">Сегодня</span>\n      <label class="date-caption" for="date-picker">Выбрать дату</label>\n      <input id="date-picker" type="date" aria-label="Выбрать дату новостей">\n    </div>\n    <section id="feed-container" class="feed" aria-live="polite">
       <div class="loader">Собираем интересное…</div>
     </section>
   </main>
@@ -131,6 +131,8 @@
     const SECTION = 'bantiki';
     const PAGE_SIZE = 20;
     let observer = null;
+    let selectedDate = new Date();
+    selectedDate.setHours(0,0,0,0);
 
     function el(tag, className, value) {
       const node = document.createElement(tag);
@@ -138,39 +140,57 @@
       if (value !== undefined && value !== null) node.textContent = String(value);
       return node;
     }
+    function dateKey(date) {
+      const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,'0'),d=String(date.getDate()).padStart(2,'0');
+      return y+'-'+m+'-'+d;
+    }
+    function localDayBounds(date) {
+      const start=new Date(date); start.setHours(0,0,0,0);
+      const end=new Date(start); end.setDate(end.getDate()+1);
+      return {from:start.toISOString(),to:end.toISOString()};
+    }
+    function updateDateControls() {
+      const today=new Date(); today.setHours(0,0,0,0);
+      const diff=Math.round((today-selectedDate)/86400000);
+      document.getElementById('selected-date-label').textContent=diff===0?'Сегодня':diff===1?'Вчера':selectedDate.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
+      document.getElementById('date-picker').value=dateKey(selectedDate);
+      document.getElementById('previous-day').disabled=diff>=3650;
+    }
+    function formatDate(value) {
+      if (!value) return '';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '';
+      return date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    }
+    function formatDay(value) {
+      const date=new Date(value);
+      if(Number.isNaN(date.getTime())) return '';
+      return date.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+    }
     function safeArticleUrl(value) {
       try {
         const url = new URL(value);
         return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
       } catch (_) { return ''; }
     }
-    function formatDate(value) {
-      if (!value) return '';
-      const date = new Date(value);
-      if (Number.isNaN(date.getTime())) return '';
-      return date.toLocaleString('ru-RU', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-    }
     function showMessage(container, message) {
       container.replaceChildren(el('div','loader',message));
     }
-    function makeCard(item, index) {
+    function makeCard(item) {
       const article = el('article','card');
       const meta = el('div','meta');
-      const category = el('span','category',item.category || 'Удивительное');
-      const dot = el('span','meta-dot','');
-      const source = el('span','',item.source_name || 'Источник');
-      const date = el('span','',formatDate(item.published_at));
-      meta.append(category,dot,source);
-      if (date.textContent) { meta.append(el('span','meta-dot',''),date); }
-      const title = el('a','title-link',item.title || 'Без заголовка');
-      const url = safeArticleUrl(item.source_url);
-      if (url) { title.href=url; title.target='_blank'; title.rel='noopener noreferrer'; }
-      else title.removeAttribute('href');
-      article.append(meta,title);
+      meta.append(el('span','category',item.category || 'Удивительное'));
+      const time=formatDate(item.published_at);
+      if(time) meta.append(el('span','meta-date',time));
+      article.append(meta);
+      article.append(el('h3','title-text',item.title || 'Без заголовка'));
       if (item.content) article.append(el('p','summary',item.content));
-      const foot = el('div','card-footer');
-      foot.append(el('span','', 'История из мира удивительного'),el('span','read-mark','↗'));
-      article.append(foot);
+      const url=safeArticleUrl(item.source_url);
+      if(url) {
+        const source=el('a','source-link','Читать источник');
+        source.href=url; source.target='_blank'; source.rel='noopener noreferrer';
+        article.append(source);
+      }
       return article;
     }
     function setupLoadMore() {
@@ -187,14 +207,14 @@
       if (isLoading || (append && !hasMore)) return;
       if (!append) {
         requestNumber++; nextOffset=0; hasMore=true;
-        container.replaceChildren(el('div','loader','Собираем интересное…'));
+        container.replaceChildren(el('div','loader','Загружаем новости за выбранную дату…'));
       }
       const currentRequest=requestNumber;
       isLoading=true;
       try {
-        const response=await fetch('/api/news?section='+SECTION+'&limit='+PAGE_SIZE+'&offset='+nextOffset,{
-          headers:{'Accept':'application/json'},cache:'no-store'
-        });
+        const bounds=localDayBounds(selectedDate);
+        const params=new URLSearchParams({section:SECTION,limit:String(PAGE_SIZE),offset:String(nextOffset),from:bounds.from,to:bounds.to});
+        const response=await fetch('/api/news?'+params.toString(),{headers:{'Accept':'application/json'},cache:'no-store'});
         if (!response.ok) throw new Error('HTTP '+response.status);
         const news=await response.json();
         if (currentRequest!==requestNumber) return;
@@ -202,35 +222,52 @@
         if (!append) container.replaceChildren();
         if (!news.length && nextOffset===0) {
           const empty=el('div','loader');
-          empty.append(el('span','empty-mark','✳'),el('span','', 'Пока здесь тихо. Скоро появятся новые истории.'));
+          empty.append(el('span','empty-mark','✳'),el('span','', 'За эту дату публикаций нет. Выберите другой день.'));
           container.append(empty); hasMore=false; return;
         }
         const fragment=document.createDocumentFragment();
-        news.forEach((item,index)=>fragment.append(makeCard(item,nextOffset+index)));
+        let previousDay='';
+        news.forEach(item=>{
+          const day=String(item.published_at||'').slice(0,10);
+          if(day && day!==previousDay) {
+            fragment.append(el('div','day-divider',formatDay(item.published_at)));
+            previousDay=day;
+          }
+          fragment.append(makeCard(item));
+        });
         container.append(fragment);
         nextOffset+=news.length;
         hasMore=news.length===PAGE_SIZE;
         const old=document.getElementById('load-more-sentinel');
-        if (old) old.remove();
-        if (hasMore) {
-          const sentinel=el('div','loader','Прокрутите вниз, чтобы открыть ещё истории');
+        if(old) old.remove();
+        if(hasMore) {
+          const sentinel=el('div','loader','Прокрутите вниз, чтобы открыть ещё новости');
           sentinel.id='load-more-sentinel'; container.append(sentinel); setupLoadMore();
         }
-      } catch (error) {
-        if (currentRequest!==requestNumber) return;
+      } catch(error) {
+        if(currentRequest!==requestNumber) return;
         console.error('News loading error:',error);
-        if (!append) showMessage(container,'Не удалось загрузить ленту. Попробуйте обновить страницу.');
+        if(!append) showMessage(container,'Не удалось загрузить ленту. Попробуйте обновить страницу.');
         else {
           hasMore=false;
           const sentinel=document.getElementById('load-more-sentinel');
-          if (sentinel) sentinel.textContent='Не удалось загрузить следующие истории. Обновите страницу.';
+          if(sentinel) sentinel.textContent='Не удалось загрузить следующие новости. Обновите страницу.';
         }
       } finally {
-        if (currentRequest===requestNumber) isLoading=false;
+        if(currentRequest===requestNumber) isLoading=false;
       }
     }
+    document.getElementById('previous-day').addEventListener('click',()=>{
+      selectedDate.setDate(selectedDate.getDate()-1); updateDateControls(); loadNews(false);
+    });
+    document.getElementById('date-picker').addEventListener('change',event=>{
+      if(!event.target.value) return;
+      const parts=event.target.value.split('-').map(Number);
+      selectedDate=new Date(parts[0],parts[1]-1,parts[2]); selectedDate.setHours(0,0,0,0);
+      updateDateControls(); loadNews(false);
+    });
     document.getElementById('refresh-button').addEventListener('click',()=>loadNews(false));
+    updateDateControls();
     loadNews(false);
-  </script>
-</body>
+  </script></body>
 </html>
