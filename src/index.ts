@@ -456,6 +456,35 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/delete-bantiki-article') {
+      try {
+        if (url.searchParams.get('confirm') !== 'DELETE-BANTIKI-ARTICLE') {
+          return new Response(JSON.stringify({ success: false, error: "Добавьте confirm=DELETE-BANTIKI-ARTICLE" }), {
+            status: 400, headers: { "Content-Type": "application/json" }
+          });
+        }
+        const title = url.searchParams.get('title');
+        if (!title) {
+          return new Response(JSON.stringify({ success: false, error: "Передайте точный title новости" }), {
+            status: 400, headers: { "Content-Type": "application/json" }
+          });
+        }
+        const result = await env.DB.prepare(
+          "DELETE FROM news WHERE section = 'bantiki' AND title = ?"
+        ).bind(title).run();
+        return new Response(JSON.stringify({
+          success: true,
+          task: "delete_selected_bantiki_article",
+          deleted_news: Number(result.meta?.changes || 0),
+          exact_title_match: true
+        }), { headers: { "Content-Type": "application/json" } });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/remove-sensitive-bantiki-news') {
       try {
         if (url.searchParams.get('confirm') !== 'REMOVE-SENSITIVE-BANTIKI') {
