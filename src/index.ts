@@ -185,12 +185,17 @@ export default {
         const section = url.searchParams.get('section') || 'bantiki';
         const limit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
         const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0);
+        const from = url.searchParams.get('from');
+        const to = url.searchParams.get('to');
         if (section === "all") return new Response(JSON.stringify({ error: "Раздел «Все новости» отключён" }), { status: 404, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
-        const query = section === 'bantiki'
-          ? "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL AND interest_score >= 55 ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?"
-          : "SELECT * FROM news WHERE section = ? AND processed = 1 AND duplicate_of IS NULL ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?";
+        const baseWhere = section === 'bantiki'
+          ? "section = ? AND processed = 1 AND duplicate_of IS NULL AND interest_score >= 55"
+          : "section = ? AND processed = 1 AND duplicate_of IS NULL";
+        const dateWhere = from && to ? " AND published_at >= ? AND published_at < ?" : "";
+        const query = "SELECT * FROM news WHERE " + baseWhere + dateWhere + " ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?";
         const statement = env.DB.prepare(query);
-        const { results } = await statement.bind(section, limit, offset).all();
+        const bindings = from && to ? [section, from, to, limit, offset] : [section, limit, offset];
+        const { results } = await statement.bind(...bindings).all();
         return new Response(JSON.stringify(results), {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
         });
