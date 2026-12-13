@@ -515,6 +515,32 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/delete-atlas-obscura-news') {
+      try {
+        if (url.searchParams.get('confirm') !== 'DELETE-ATLAS-OBSCURA') {
+          return new Response(JSON.stringify({ success: false, error: "Добавьте confirm=DELETE-ATLAS-OBSCURA" }), {
+            status: 400, headers: { "Content-Type": "application/json" }
+          });
+        }
+        const deleted = await env.DB.prepare(
+          "DELETE FROM news WHERE section = 'bantiki' AND (LOWER(source_name) = 'atlas obscura' OR LOWER(source_url) LIKE '%atlasobscura.com%')"
+        ).run();
+        return new Response(JSON.stringify({
+          success: true,
+          task: "delete_atlas_obscura_news",
+          deleted_news: Number(deleted.meta?.changes || 0),
+          other_sources_preserved: true,
+          other_sections_preserved: true,
+          collection_state_preserved: true,
+          cron_preserved: true
+        }), { headers: { "Content-Type": "application/json" } });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/delete-bantiki-news') {
       try {
         if (url.searchParams.get('confirm') !== 'DELETE-BANTIKI-NEWS') {
