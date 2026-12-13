@@ -642,29 +642,17 @@ export default {
   },
 
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    // Политика: сбор, оценка и публикация разнесены по 5 минут; «Бантики» работают отдельно.
+    // Единственный автоматический цикл проекта: «Бантики» каждые 15 минут.
     ctx.waitUntil((async () => {
       try {
-        if (event.cron === "*/15 * * * *") {
-          const result = await collectAllPoliticsSources(env);
-          console.log("Scheduled politics collection completed", JSON.stringify(result));
-        } else if (event.cron === "5-59/15 * * * *") {
-          const result = await scorePoliticsBatch(env);
-          console.log("Scheduled politics scoring completed", JSON.stringify(result));
-        } else if (event.cron === "10-59/15 * * * *") {
-          const result = await publishPoliticsBatch(env);
-          console.log("Scheduled politics publishing completed", JSON.stringify(result));
-        } else if (event.cron === "2-56/15 * * * *") {
-          const result = await collectAndProcess(env, "bantiki");
-          console.log("Scheduled bantiki collection completed", JSON.stringify(result));
-        } else if (event.cron === "0 13 * * 5") {
-          const result = await previewAfishaPages();
-          console.log("Scheduled Afisha Friday preview completed", JSON.stringify(result));
-        } else {
+        if (event.cron !== "*/15 * * * *") {
           console.log("Unknown cron trigger skipped:", event.cron);
+          return;
         }
+        const result = await collectAndProcess(env, "bantiki");
+        console.log("Scheduled bantiki collection completed", JSON.stringify(result));
       } catch (error) {
-        console.error("Scheduled collection failed:", event.cron, error);
+        console.error("Scheduled bantiki collection failed:", error);
       }
     })());
   }
@@ -2086,7 +2074,7 @@ async function collectAndProcess(env: Env, target: "bantiki" | "politics" = "ban
         // Сканируем до 10 заголовков, но полностью обрабатываем не более 4 новых кандидатов за запуск.
         // Это ограничивает внешние fetch/AI-запросы и сохраняет запас по subrequests.
         const MAX_CANDIDATES_PER_FEED = 10;
-        const MAX_NEW_CANDIDATES_PER_FEED = 4;
+        const MAX_NEW_CANDIDATES_PER_FEED = 2;
         const candidateItems = items.slice(0, MAX_CANDIDATES_PER_FEED).map((item) => {
           const linkMatch = item.match(/<link>(.*?)<\/link>/);
           return linkMatch ? clean(linkMatch[1]) : "";
@@ -2183,18 +2171,20 @@ async function collectAndProcess(env: Env, target: "bantiki" | "politics" = "ban
   const stateKey = target === "politics" ? "politics_feed_index" : "bantiki_feed_index";
   const state = await env.DB.prepare("SELECT value FROM collection_state WHERE key = ?").bind(stateKey).first();
   const feedIndex = Number(state?.value || 0) % feeds.length;
-  const selectedFeed = feeds[feedIndex];
-  const nextFeedIndex = (feedIndex + 1) % feeds.length;
+  const feedsPerInvocation = target === "bantiki" ? 2 : 1;
+  const selectedFeeds = Array.from({ length: feedsPerInvocation }, (_, index) => feeds[(feedIndex + index) % feeds.length]);
+  const nextFeedIndex = (feedIndex + feedsPerInvocation) % feeds.length;
   await env.DB.prepare(
     "INSERT INTO collection_state (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP"
   ).bind(stateKey, String(nextFeedIndex)).run();
 
-  await processRSS([selectedFeed], target);
+  await processRSS(selectedFeeds, target);
   messages.push({
     other_sections: "paused",
     batch: "one_feed_per_invocation",
     section: target,
     current_feed_index: feedIndex,
+    feeds_processed: selectedFeeds.map(feed => feed.source),
     next_feed_index: nextFeedIndex,
     next_feed: feeds[nextFeedIndex].source
   });
