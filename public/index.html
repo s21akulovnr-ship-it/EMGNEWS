@@ -3,37 +3,35 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f5f2e9">
+  <meta name="theme-color" content="#0b4778">
   <meta name="description" content="ЭФИР — Бантики. Необычные, удивительные и познавательные истории со всего мира.">
-  <title>Бантики — ЭФИР</title>
+  <title>Бантики — Европейская медиагруппа</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --paper:#f5f2e9; --paper-deep:#ebe6d9; --ink:#17231e; --muted:#6d766e;
-      --line:#d8d5c9; --green:#245c46; --acid:#d5f36a; --orange:#f0784b;
-      --white:#fffdf7; --serif:'Playfair Display',Georgia,serif;
+      --paper:#f4f7fb; --paper-deep:#e7eef5; --ink:#102b45; --muted:#607487;
+      --line:#d5e0ea; --green:#0b4778; --acid:#dceaf6; --orange:#d52f32;
+      --white:#ffffff; --serif:'Playfair Display',Georgia,serif;
       --sans:'DM Sans',Arial,sans-serif; --mono:'DM Mono',monospace;
     }
     *{box-sizing:border-box}
     html{scroll-behavior:smooth}
     body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased}
     a{color:inherit}
-    .topline{height:7px;background:var(--green)}
+    .topline{height:7px;background:linear-gradient(90deg,#0b4778 0%,#17629a 72%,#d52f32 72%,#d52f32 100%)}
     .wrap{width:min(1120px,calc(100% - 48px));margin:0 auto}
     header{padding:25px 0 0}
     .masthead{display:flex;align-items:center;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--line)}
-    .brand{display:flex;align-items:center;gap:12px;text-decoration:none}
-    .brand-mark{width:39px;height:39px;border-radius:50%;display:grid;place-items:center;background:var(--acid);color:var(--green);font-size:23px;font-weight:800;transform:rotate(-12deg)}
-    .brand-name{font-size:19px;font-weight:800;letter-spacing:-.07em}
-    .brand-name span{color:var(--green)}
+    .brand{display:flex;align-items:center;text-decoration:none;min-width:0}
+    .brand-logo{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
     .edition{font:11px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
     .hero{position:relative;overflow:hidden;padding:62px 0 52px;border-bottom:1px solid var(--line)}
-    .hero:after{content:"✳";position:absolute;right:5%;top:12px;font-size:clamp(150px,25vw,310px);line-height:1;color:var(--acid);opacity:.85;transform:rotate(-13deg);pointer-events:none}
+    .hero:after{content:"✳";position:absolute;right:5%;top:12px;font-size:clamp(150px,25vw,310px);line-height:1;color:#dceaf6;opacity:.9;transform:rotate(-13deg);pointer-events:none}
     .hero-inner{position:relative;z-index:1;max-width:760px}
     .eyebrow{display:flex;align-items:center;gap:10px;font:11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--green);margin-bottom:20px}
-    .eyebrow:before{content:"";width:27px;height:2px;background:var(--orange)}
+    .eyebrow:before{content:"";width:27px;height:2px;background:#d52f32}
     h1{font:800 clamp(56px,10vw,112px)/.91 var(--serif);letter-spacing:-.065em;margin:0 0 22px;max-width:760px}
     h1 em{font-weight:600;color:var(--green)}
     .hero-copy{font-size:clamp(16px,2vw,19px);line-height:1.6;color:#4d5a50;max-width:550px;margin:0}
@@ -45,34 +43,34 @@
     .section-kicker{font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
     h2{font:700 clamp(28px,4vw,39px)/1.1 var(--serif);letter-spacing:-.04em;margin:0}
     .refresh{border:1px solid var(--line);background:transparent;color:var(--green);border-radius:99px;padding:10px 15px;font:600 12px var(--sans);cursor:pointer;transition:.2s}
-    .refresh:hover{background:var(--acid);border-color:var(--acid);transform:translateY(-2px)}
+    .refresh:hover{background:#dceaf6;border-color:#dceaf6;transform:translateY(-2px)}
     .feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
     .card{min-width:0;position:relative;background:var(--white);border:1px solid var(--line);border-radius:4px;padding:25px 25px 23px;display:flex;flex-direction:column;min-height:230px;transition:transform .22s,border-color .22s,box-shadow .22s}
     .card:hover{transform:translateY(-4px);border-color:#9aa99b;box-shadow:0 12px 28px rgba(23,35,30,.07)}
-    .card:first-child{grid-column:1/-1;min-height:300px;padding:34px 38px;background:var(--green);color:var(--white);border-color:var(--green)}
+    .card:first-child{grid-column:1/-1;min-height:300px;padding:34px 38px;background:#0b4778;color:var(--white);border-color:#0b4778}
     .card:first-child .meta,.card:first-child .summary{color:rgba(255,253,247,.75)}
     .card:first-child .title-link{font-size:clamp(29px,4vw,43px);max-width:850px;color:var(--white)}
-    .card:first-child .category{background:var(--acid);color:var(--green)}
+    .card:first-child .category{background:#ffffff;color:#0b4778}
     .card:first-child .card-index{color:rgba(255,255,255,.25)}
     .card-index{position:absolute;right:22px;top:17px;font:11px var(--mono);color:#b0b7ad}
     .meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--muted);font:10px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding-right:35px;margin-bottom:15px}
-    .category{display:inline-flex;align-items:center;background:#eaf0df;color:var(--green);border-radius:99px;padding:4px 9px;font:10px var(--mono);letter-spacing:.04em}
+    .category{display:inline-flex;align-items:center;background:#e7eef5;color:#0b4778;border-radius:99px;padding:4px 9px;font:10px var(--mono);letter-spacing:.04em}
     .meta-dot{width:3px;height:3px;border-radius:50%;background:var(--orange)}
     .title-link{display:block;text-decoration:none;font:700 clamp(21px,2.4vw,27px)/1.2 var(--serif);letter-spacing:-.025em;margin:0 0 12px;transition:color .2s}
     .title-link:hover{color:var(--orange)}
-    .card:first-child .title-link:hover{color:var(--acid)}
+    .card:first-child .title-link:hover{color:#dceaf6}
     .summary{font-size:14px;line-height:1.7;color:#5a645c;margin:0;white-space:pre-line}
     .card-footer{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:20px;color:var(--muted);font:10px var(--mono);letter-spacing:.05em;text-transform:uppercase}
-    .read-mark{color:var(--orange);font-size:17px;transition:transform .2s}
+    .read-mark{color:#d52f32;font-size:17px;transition:transform .2s}
     .card:hover .read-mark{transform:translateX(4px)}
-    .card:first-child .read-mark{color:var(--acid)}
+    .card:first-child .read-mark{color:#ffffff}
     .loader{grid-column:1/-1;text-align:center;padding:45px 20px;color:var(--muted);font:12px var(--mono);letter-spacing:.04em}
     .empty-mark{display:block;font-size:30px;color:var(--orange);margin-bottom:8px}
     footer{border-top:1px solid var(--line);padding:24px 0 35px;color:var(--muted);font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase}
     .footer-inner{display:flex;justify-content:space-between;gap:20px}
     @media(max-width:700px){
       .wrap{width:min(100% - 32px,560px)}
-      header{padding-top:17px}.edition{font-size:9px}
+      header{padding-top:17px}.edition{font-size:9px}.brand-logo{width:132px;max-height:56px}
       .hero{padding:49px 0 39px}.hero:after{right:-55px;top:22px;font-size:190px;opacity:.65}
       .hero-inner{max-width:92%}h1{font-size:clamp(55px,15vw,82px)}
       .hero-copy{font-size:15px;max-width:420px}
@@ -90,9 +88,8 @@
   <div class="topline"></div>
   <header class="wrap">
     <div class="masthead">
-      <a class="brand" href="/" aria-label="ЭФИР — Бантики">
-        <span class="brand-mark">✳</span>
-        <span class="brand-name">ЭФИР<span>®</span></span>
+      <a class="brand" href="/" aria-label="Европейская медиагруппа — Бантики">
+        <img class="brand-logo" src="/Emg_logo.png" alt="Европейская медиагруппа">
       </a>
       <div class="edition">Журнал любопытных вещей · № 001</div>
     </div>
@@ -122,7 +119,7 @@
   </main>
   <footer>
     <div class="wrap footer-inner">
-      <span>ЭФИР · БАНТИКИ</span>
+      <span>ЕВРОПЕЙСКАЯ МЕДИАГРУППА · БАНТИКИ</span>
       <span>Меньше шума. Больше удивительного.</span>
     </div>
   </footer>
