@@ -432,6 +432,30 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/delete-bantiki-news') {
+      try {
+        if (url.searchParams.get('confirm') !== 'DELETE-BANTIKI-NEWS') {
+          return new Response(JSON.stringify({ success: false, error: "Добавьте confirm=DELETE-BANTIKI-NEWS" }), {
+            status: 400, headers: { "Content-Type": "application/json" }
+          });
+        }
+        const deleted = await env.DB.prepare("DELETE FROM news WHERE section = 'bantiki'").run();
+        return new Response(JSON.stringify({
+          success: true,
+          task: "delete_bantiki_news",
+          deleted_news: Number(deleted.meta?.changes || 0),
+          other_sections_preserved: true,
+          collection_state_preserved: true,
+          rss_sources_preserved: true,
+          cron_preserved: true
+        }), { headers: { "Content-Type": "application/json" } });
+      } catch (e: any) {
+        return new Response(JSON.stringify({ success: false, error: e.message }), {
+          status: 500, headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
     if (url.pathname === '/api/reset-all-news') {
       try {
         if (url.searchParams.get('confirm') !== 'RESET-ALL-NEWS') {
