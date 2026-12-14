@@ -59,14 +59,14 @@
     .eyebrow{display:flex;align-items:center;gap:10px;font:13px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--green);margin-bottom:20px}
     .eyebrow:before{content:"";width:27px;height:2px;background:#d52f32}
     h1{display:block;font:700 clamp(38px,5.1vw,58px)/1.08 var(--serif);letter-spacing:-.035em;margin:0;max-width:1000px;color:var(--ink)}
-    .hero-art{display:block;width:min(460px,48%);height:auto;flex:0 1 460px;overflow:visible}
-    .hero-radio{position:relative;display:block;width:min(460px,48%);height:auto;flex:0 1 460px;min-width:0}
+    .hero-art{display:block;width:min(520px,52%);height:auto;flex:0 1 520px;overflow:visible}
+    .hero-radio{position:relative;display:block;width:min(520px,52%);height:auto;flex:0 1 520px;min-width:0}
     .hero-radio .hero-art{display:block;width:100%;height:auto;overflow:visible}
-    .radio-player{position:absolute;left:37.4%;top:43.5%;width:42%;height:35%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:3px 5px;z-index:2;color:var(--green);font-family:var(--mono)}
+    .radio-player{position:absolute;left:36.8%;top:42%;width:41.2%;height:34%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:3px 5px;z-index:2;color:var(--green);font-family:var(--mono)}
     .radio-player-top{display:flex;align-items:center;gap:3px;min-width:0;white-space:nowrap;overflow:hidden}
     .radio-live-dot{width:4px;height:4px;flex:0 0 4px;border-radius:50%;background:#d52f32;box-shadow:0 0 0 2px rgba(213,47,50,.12)}
-    .radio-player-label{font-size:clamp(7px,.8vw,10px);font-weight:700;letter-spacing:.07em}
-    .radio-player-status{font-size:clamp(5px,.58vw,7px);opacity:.82;overflow:hidden;text-overflow:ellipsis}
+    .radio-player-label{display:none}
+    .radio-player-status{font-size:clamp(8px,.95vw,12px);font-weight:700;letter-spacing:.025em;opacity:1;overflow:hidden;text-overflow:clip}
     .radio-player-controls{display:flex;align-items:center;gap:5px;min-width:0}
     .radio-player select{min-width:0;width:100%;height:clamp(19px,2.35vw,28px);padding:0 4px;border:1px solid var(--green);border-radius:3px;background:var(--paper);color:var(--ink);font:700 clamp(8px,.9vw,11px) var(--sans);outline:none}
     .radio-play{width:clamp(19px,2.35vw,28px);height:clamp(19px,2.35vw,28px);flex:0 0 clamp(19px,2.35vw,28px);display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--orange);color:#fff;font:700 clamp(9px,1vw,12px) var(--sans);cursor:pointer}
@@ -171,12 +171,12 @@
       h1{font-size:clamp(27px,7.4vw,39px);line-height:1.12;letter-spacing:-.025em}
       .hero-art{width:clamp(112px,34vw,160px);flex:0 0 clamp(112px,34vw,160px);opacity:.95}
       .hero-inner{flex-wrap:wrap}
-      .hero-radio{width:min(100%,460px);flex:0 0 min(100%,460px);margin:8px auto 0}
+      .hero-radio{width:min(100%,520px);flex:0 0 min(100%,520px);margin:8px auto 0}
       .radio-player{position:relative;left:auto;top:auto;width:100%;height:auto;gap:6px;padding:8px 10px;margin-top:7px;border:1px solid var(--line);border-radius:5px;background:var(--white)}
       .radio-player-top{gap:7px}
       .radio-live-dot{width:7px;height:7px;flex-basis:7px}
-      .radio-player-label{font-size:9px;letter-spacing:.1em}
-      .radio-player-status{font-size:8px;margin-left:auto}
+      .radio-player-label{display:none}
+      .radio-player-status{font-size:10px;margin-left:auto;letter-spacing:0}
       .radio-player-controls{gap:8px}
       .radio-player select{height:36px;padding:0 9px;font-size:12px;border-radius:4px}
       .radio-play{width:36px;height:36px;flex-basis:36px;font-size:15px}
@@ -232,7 +232,7 @@
           <h1><span class="service-name">Служба информации</span></h1>
         </div>
         <div class="hero-radio">
-        <svg class="hero-art" viewBox="0 0 440 230" role="img" aria-label="Схематичный радиопередатчик, антенна и радиоприёмник с надписями NEWS и Новости" xmlns="http://www.w3.org/2000/svg">
+        <svg class="hero-art" viewBox="0 0 540 230" role="img" aria-label="Схематичный радиопередатчик, антенна и радиоприёмник с надписями NEWS и Новости" xmlns="http://www.w3.org/2000/svg">
           <g fill="none" stroke="var(--green)" stroke-linecap="round" stroke-linejoin="round">
             <path d="M36 188H414" stroke-width="1.4" opacity=".35"/>
             <circle cx="112" cy="12" r="18" stroke-width="1.5" opacity=".42"/>
@@ -242,6 +242,7 @@
             <path d="M102 85H122M94 115H130M86 145H138M78 175H146" stroke-width="2"/>
             <path d="M112 48V8" stroke-width="2.8"/>
             <path d="M65 184L78 184M146 184L160 184" stroke-width="2"/>
+            <g transform="translate(30 0) translate(150 0) scale(1.2 1) translate(-150 0)">
             <rect x="150" y="84" width="280" height="116" rx="9" stroke-width="2.4"/>
             <path d="M166 84V72L190 49H400L414 72V84" stroke-width="1.8"/>
             <path d="M190 49L204 30H386L400 49" stroke-width="1.8"/>
@@ -255,26 +256,28 @@
             <circle cx="390" cy="164" r="2" fill="var(--green)" stroke="none"/>
             <path d="M368 99V181M412 99V181" stroke-width="1" opacity=".4"/>
             <path d="M163 181H420" stroke-width="1" opacity=".35"/>
+            </g>
           </g>
-          <g fill="var(--green)" font-family="'DM Mono',monospace" text-anchor="middle">
+          <g transform="translate(30 0) translate(150 0) scale(1.2 1) translate(-150 0)" fill="var(--green)" font-family="'DM Mono',monospace" text-anchor="middle">
             <text x="258" y="140" font-size="17" font-weight="500" letter-spacing="2">EMG RADIO</text>
             <text x="258" y="153" font-size="7.5" letter-spacing="1.1">ВЫБОР СТАНЦИИ</text>
           </g>
           <g fill="var(--orange)">
             <circle cx="112" cy="8" r="4.2"/>
-            <path d="M165 202H419" stroke="var(--orange)" stroke-width="2" opacity=".8"/>
-            <circle cx="165" cy="202" r="2.5"/>
+            <g transform="translate(30 0) translate(150 0) scale(1.2 1) translate(-150 0)">
+              <path d="M165 202H419" stroke="var(--orange)" stroke-width="2" opacity=".8"/>
+              <circle cx="165" cy="202" r="2.5"/>
+            </g>
           </g>
           <g fill="none" stroke="var(--green)" stroke-width="1" opacity=".28">
             <path d="M20 202H175M175 202L188 189M20 210H160"/>
             <path d="M184 17V42M178 23H190M178 35H190"/>
-            <circle cx="411" cy="35" r="13"/><path d="M411 27V43M403 35H419"/>
+            <circle cx="525" cy="35" r="9"/><path d="M525 29V41M519 35H531"/>
           </g>
         </svg>
         <div class="radio-player" aria-label="Радиоплеер Европейской медиагруппы">
           <div class="radio-player-top">
             <span class="radio-live-dot"></span>
-            <span class="radio-player-label">ЭФИР ЕМГ</span>
             <span class="radio-player-status" id="radio-status" aria-live="polite">ГОТОВ К ВОСПРОИЗВЕДЕНИЮ</span>
           </div>
           <div class="radio-player-controls">
