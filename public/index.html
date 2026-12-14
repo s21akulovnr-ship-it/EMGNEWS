@@ -243,12 +243,7 @@
             <circle cx="112" cy="12" r="18" stroke-width="1.5" opacity=".42"/>
             <circle cx="112" cy="12" r="29" stroke-width="1.5" opacity=".3"/>
             <circle cx="112" cy="12" r="40" stroke-width="1.5" opacity=".2"/>
-            <defs>
-              <clipPath id="radio-antenna-volume-clip">
-                <rect id="radio-antenna-volume-mask" x="60" y="8" width="104" height="176"/>
-              </clipPath>
-            </defs>
-            <g id="radio-antenna-structure" clip-path="url(#radio-antenna-volume-clip)">
+            <g id="radio-antenna-structure">
               <path d="M112 48L76 184H148Z" stroke-width="2.4"/>
               <path d="M102 85H122M94 115H130M86 145H138M78 175H146" stroke-width="2"/>
               <path id="radio-antenna-shaft" d="M112 48V8" stroke-width="2.8"/>
@@ -282,7 +277,7 @@
             
           </g>
           <g fill="var(--orange)">
-            <circle id="radio-antenna-tip" cx="112" cy="8" r="4.2" clip-path="url(#radio-antenna-volume-clip)"/>
+            <circle id="radio-antenna-tip" cx="112" cy="8" r="4.2"/>
             <g transform="translate(60 0) translate(395 132) scale(1.15) translate(-395 -132)">
               <path d="M184 202H500" stroke="var(--orange)" stroke-width="2" opacity=".8"/>
               <circle cx="184" cy="202" r="2.5"/>
@@ -369,16 +364,17 @@
     const radioStatus=document.getElementById('radio-status');
     const radioVolume=document.getElementById('radio-volume');
     const radioVolumeValue=document.getElementById('radio-volume-value');
-    const radioAntennaMask=document.getElementById('radio-antenna-volume-mask');
+    const radioAntennaStructure=document.getElementById('radio-antenna-structure');
+    const radioAntennaTip=document.getElementById('radio-antenna-tip');
     function radioApplyVolume(){
       const value=Number(radioVolume.value);
       radioAudio.volume=value/100;
       radioAudio.muted=value===0;
       radioVolume.style.background='linear-gradient(to right,var(--orange) 0%,var(--orange) '+value+'%,var(--line) '+value+'%,var(--line) 100%)';
       radioVolumeValue.textContent=value+'%';
-      const visibleAntennaHeight=176*value/100;
-      radioAntennaMask.setAttribute('y',String(184-visibleAntennaHeight));
-      radioAntennaMask.setAttribute('height',String(visibleAntennaHeight));
+      const antennaOpacity=String(value/100);
+      radioAntennaStructure.style.opacity=antennaOpacity;
+      radioAntennaTip.style.opacity=antennaOpacity;
       try{localStorage.setItem('emg-radio-volume',String(value));}catch(_){}
     }
     try{
