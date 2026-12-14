@@ -442,8 +442,6 @@
       activeSection=button.dataset.section;
       try { localStorage.setItem('emg-active-section',activeSection); } catch (_) {}
       document.querySelectorAll('.section-tab').forEach(tab=>tab.setAttribute('aria-pressed',String(tab===button)));
-      const dateNav=document.querySelector('.date-nav');
-      dateNav.style.display=activeSection==='bantiki'?'flex':'none';
       document.getElementById('refresh-button').style.display=activeSection==='bantiki'?'inline-block':'none';
       loadNews(false);
     }));
@@ -470,8 +468,8 @@
       {name:'Радио 7',logo:'/Радио_7_(2023).svg',url:'https://hls-01-radio7.emgsound.ru/13/playlist.m3u8',type:'hls'},
       {name:'Дорожное радио',logo:'/дорожное%20радио.jpg',url:'https://hls-01-dorognoe.emgsound.ru/15/playlist.m3u8',type:'hls'},
       {name:'Калина Красная',logo:'/калина%20.png',url:'https://icecast-studio21.cdnvideo.ru/KalynaK_1a',type:'mp3'},
-      {name:'Новое Радио',logo:'/новое%20радио.png',url:'https://icecast.newradio.cdnvideo.ru/newradio3',type:'mp3'},
-      {name:'STUDIO 21',logo:'/студио%2021.png',url:'https://icecast-studio21.cdnvideo.ru/S21cl_1s',type:'mp3'}
+      {name:'Новое Радио',logo:'/новое%20радио.png',url:'https://icecast-newradio.cdnvideo.ru/newradio3',type:'mp3'},
+      {name:'STUDIO 21',logo:'/студио%2021.png',url:'https://icecast-studio21.cdnvideo.ru/S21cl_1r',type:'mp3'}
     ];
     const radioPlayer=document.getElementById('radio-player');
     const radioAudio=document.getElementById('radio-audio');
@@ -538,7 +536,6 @@
       try { localStorage.setItem('bantiki-theme',next); } catch (_) {}
     });
     document.querySelectorAll('.section-tab').forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.section===activeSection)));
-    document.querySelector('.date-nav').style.display=activeSection==='bantiki'?'flex':'none';
     document.getElementById('refresh-button').style.display=activeSection==='bantiki'?'inline-block':'none';
     updateDateControls();
     loadNews(false);
