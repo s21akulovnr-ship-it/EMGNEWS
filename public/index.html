@@ -23,8 +23,7 @@
     [data-theme="dark"] body{color-scheme:dark}
     [data-theme="dark"] header{background:#082744}
     [data-theme="dark"] .brand{background:#fff}
-    [data-theme="dark"] .hero:before{filter:none;opacity:1}
-    [data-theme="dark"] .hero-copy{color:#c1d3e2}
+        [data-theme="dark"] .hero-copy{color:#c1d3e2}
     [data-theme="dark"] h1,[data-theme="dark"] h1 em,[data-theme="dark"] .emg-mark .emg-blue,[data-theme="dark"] .emg-mark .emg-red{color:#fff}
     [data-theme="dark"] .card{background:#0d3151;border-color:#245578}
     [data-theme="dark"] .card:hover{border-color:#5b91b8;box-shadow:0 12px 28px rgba(0,0,0,.2)}
@@ -49,14 +48,14 @@
     .brand-logo{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
     .edition{font:11px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
     .hero{position:relative;isolation:isolate;overflow:hidden;min-height:292px;padding:42px 0 38px;border-bottom:1px solid var(--line)}
-    .hero:before{content:"";position:absolute;z-index:-1;inset:0;background-image:url('/%D0%9D%D0%BE%D0%B2%D0%BE%D1%81%D1%82%D0%BD%D0%BE%D0%B9%20%D0%B1%D0%B0%D0%BD%D0%BD%D0%B5%D1%80%20%C2%AB30%20%D0%B0%D0%BF%D1%80%D0%B5%D0%BB%D1%8F%C2%BB.png');background-repeat:no-repeat;background-position:center 48%;background-size:100% auto;opacity:1;pointer-events:none}
+    .hero:before{content:none}
     .hero:after{content:none}
-    .hero-inner{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;gap:32px;max-width:100%}
-    .hero-copy-block{min-width:0}
+    .hero-inner{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:28px;max-width:100%}
+    .hero-copy-block{min-width:0;flex:1}
     .eyebrow{display:flex;align-items:center;gap:10px;font:13px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--green);margin-bottom:20px}
     .eyebrow:before{content:"";width:27px;height:2px;background:#d52f32}
     h1{display:block;font:700 clamp(38px,5.1vw,58px)/1.08 var(--serif);letter-spacing:-.035em;margin:0;max-width:1000px;color:var(--ink)}
-    .hero-art{display:block;width:174px;height:auto;flex:0 0 174px;overflow:visible}
+    .hero-art{display:block;width:min(390px,43%);height:auto;flex:0 1 390px;overflow:visible}
     .hero-art .orbit{fill:none;stroke:var(--green);stroke-width:1.5;opacity:.72}
     .hero-art .signal{fill:none;stroke:var(--green);stroke-width:2.2;stroke-linecap:round}
     .hero-art .accent{fill:#d52f32;stroke:#d52f32}
@@ -132,14 +131,12 @@
       .theme-toggle{padding:7px 9px;font-size:10px}
       .edition{font-size:8px;letter-spacing:.08em}
       .hero{min-height:205px;padding:25px 0 24px}
-      .hero:before{background-size:auto 100%;background-position:center 58%;opacity:1}
-      [data-theme="dark"] .hero:before{opacity:1}
       .hero-inner{max-width:100%;gap:8px}
       .hero-copy-block{flex:1}
       .eyebrow{font-size:9px;letter-spacing:.09em;margin-bottom:13px;gap:7px}
       .eyebrow:before{width:15px}
       h1{font-size:clamp(27px,7.4vw,39px);line-height:1.12;letter-spacing:-.025em}
-      .hero-art{width:82px;flex-basis:82px;opacity:.9}
+      .hero-art{width:clamp(112px,34vw,160px);flex:0 0 clamp(112px,34vw,160px);opacity:.95}
       .service-name{white-space:normal}
       .hero-copy{font-size:14px;line-height:1.5}
       main{padding:24px 0 56px}
@@ -182,7 +179,42 @@
           <div class="eyebrow">ЕВРОПЕЙСКАЯ МЕДИАГРУППА</div>
           <h1><span class="service-name">Служба информации</span></h1>
         </div>
-
+        <svg class="hero-art" viewBox="0 0 440 230" role="img" aria-label="Схематичный радиопередатчик, антенна и радиоприёмник с надписями NEWS и Новости" xmlns="http://www.w3.org/2000/svg">
+          <g fill="none" stroke="var(--green)" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M36 188H414" stroke-width="1.4" opacity=".35"/>
+            <path d="M82 184L112 48L142 184M94 130H130M99 108H125M104 86H120M108 65H116" stroke-width="2.2"/>
+            <path d="M112 48V22M101 22H123" stroke-width="2.4"/>
+            <path d="M94 36Q76 48 72 68M130 36Q148 48 152 68M83 22Q60 40 55 66M141 22Q164 40 169 66" stroke-width="1.8" opacity=".72"/>
+            <path d="M112 48L112 184" stroke-width="1" opacity=".35" stroke-dasharray="3 5"/>
+            <path d="M65 184L82 184M142 184L160 184" stroke-width="2"/>
+            <rect x="202" y="91" width="202" height="104" rx="7" stroke-width="2.2"/>
+            <path d="M219 91V79L234 57H376L390 79V91" stroke-width="1.8"/>
+            <path d="M236 57L246 38H364L376 57" stroke-width="1.8"/>
+            <path d="M248 38L257 24H352L362 38" stroke-width="1.8"/>
+            <path d="M260 24L266 12H343L350 24" stroke-width="1.8"/>
+            <rect x="218" y="108" width="112" height="55" rx="3" stroke-width="1.5"/>
+            <path d="M230 124H318M230 134H293" stroke-width="1" opacity=".45"/>
+            <circle cx="359" cy="124" r="15" stroke-width="1.8"/>
+            <circle cx="359" cy="124" r="4" fill="var(--orange)" stroke="var(--orange)"/>
+            <circle cx="359" cy="166" r="4" fill="var(--green)" stroke="none"/>
+            <path d="M378 111V177M389 111V177" stroke-width="1" opacity=".45"/>
+            <path d="M216 177H390" stroke-width="1" opacity=".35"/>
+          </g>
+          <g fill="var(--green)" font-family="'DM Mono',monospace" text-anchor="middle">
+            <text x="274" y="145" font-size="19" font-weight="500" letter-spacing="2">NEWS</text>
+            <text x="274" y="157" font-size="7.5" letter-spacing="1.1">НОВОСТИ</text>
+          </g>
+          <g fill="var(--orange)">
+            <circle cx="112" cy="22" r="3.5"/>
+            <path d="M199 202H407" stroke="var(--orange)" stroke-width="2" opacity=".8"/>
+            <circle cx="199" cy="202" r="2.5"/>
+          </g>
+          <g fill="none" stroke="var(--green)" stroke-width="1" opacity=".28">
+            <path d="M20 202H175M175 202L188 189M20 210H160"/>
+            <path d="M184 17V42M178 23H190M178 35H190"/>
+            <circle cx="411" cy="35" r="13"/><path d="M411 27V43M403 35H419"/>
+          </g>
+        </svg>
       </div>
     </section>
   </header>
