@@ -42,8 +42,11 @@
     header{width:100%;padding:25px 0 0;background:#fff}\n    .masthead,.hero{width:min(1120px,calc(100% - 48px));margin-left:auto;margin-right:auto}
     .masthead{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:18px;border-bottom:1px solid var(--line)}
     .masthead-tools{display:flex;align-items:center;gap:16px;margin-right:28px}
-    .theme-toggle{box-sizing:border-box;width:104px;min-width:104px;flex:0 0 104px;text-align:center;border:1px solid var(--line);background:transparent;color:var(--green);border-radius:99px;padding:8px 8px;font:600 11px var(--sans);cursor:pointer;white-space:nowrap}
-    .theme-toggle:hover{background:var(--acid)}
+    .theme-toggle{position:relative;box-sizing:border-box;display:inline-flex;align-items:center;width:50px;min-width:50px;height:28px;flex:0 0 50px;padding:3px;border:1px solid #9aa6ad;border-radius:99px;background:#dce3e8;cursor:pointer;transition:background .2s,border-color .2s;font-size:0;line-height:0;vertical-align:middle}
+    .theme-toggle::before{content:"";display:block;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transform:translateX(0);transition:transform .2s}
+    .theme-toggle[aria-pressed="true"]{background:#17629a;border-color:#17629a}
+    .theme-toggle[aria-pressed="true"]::before{transform:translateX(22px)}
+    .theme-toggle:focus-visible{outline:2px solid #17629a;outline-offset:3px}
     .brand{display:flex;align-items:center;text-decoration:none;min-width:0;background:#fff;padding:7px 10px;border-radius:3px}
     .brand-logo{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
     .brand-logo-dark{display:none;filter:brightness(0) invert(1)}
@@ -187,16 +190,15 @@
       .wrap{width:calc(100% - 28px)}
       header{padding-top:12px}
       .masthead,.hero{width:calc(100% - 28px)}
-      .masthead{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding-bottom:12px}
-      .masthead-tools{order:3;display:flex;justify-content:center;gap:8px;margin:0;flex-shrink:0}
-      .brand{align-self:flex-start;padding:5px 7px}
+      .masthead{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;column-gap:10px;row-gap:10px;padding-bottom:12px}
+      .masthead-tools{grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0;flex-shrink:0}
+      .brand{grid-column:1;grid-row:1;justify-self:start;align-self:center;padding:5px 7px}
       .brand-logo{width:clamp(104px,31vw,132px);max-height:48px}
-      .station-logos{order:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-items:center;gap:9px 10px;width:100%;margin:0;flex:none}
+      .station-logos{grid-column:1/-1;grid-row:2;order:initial;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-items:center;gap:9px 10px;width:100%;margin:0;flex:none}
       .station-logo{width:100%;height:32px;max-width:100%;object-fit:contain}
       .station-logo[alt="Дорожное радио"],.station-logo[alt="Ретро FM"]{height:34px;max-width:100%}
       .station-logo[alt="Дорожное радио"]{height:39px;max-width:100%}
       .station-logo[alt="Эльдорадио"]{height:36px;max-width:100%}
-      .theme-toggle{width:104px;min-width:104px;flex-basis:104px;padding:8px;font-size:11px}
       .edition{font-size:10px;letter-spacing:.08em}
       .hero{min-height:137px;padding:17px 0 16px}
       .hero-inner{max-width:100%;gap:8px}
@@ -542,8 +544,9 @@
     function applyTheme(theme) {
       document.documentElement.dataset.theme=theme;
       const dark=theme==='dark';
-      themeButton.textContent=dark?'☀ Дневная':'☾ Ночная';
       themeButton.setAttribute('aria-label',dark?'Включить дневную тему':'Включить ночную тему');
+      themeButton.setAttribute('aria-pressed',String(dark));
+      themeButton.title=dark?'Дневная тема':'Ночная тема';
       document.querySelector('meta[name="theme-color"]').content=dark?'#071f38':'#0b4778';
     }
     let savedTheme='light';
