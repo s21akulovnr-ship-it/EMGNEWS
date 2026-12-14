@@ -83,7 +83,7 @@
 
 
 
-    .radio-player{--station-accent:#17649a;--station-secondary:#17649a;--station-soft:#edf3f8;--station-border:#d9e0e7;width:min(390px,42%);flex:0 0 min(390px,42%);display:flex;align-items:center;gap:14px;padding:13px 15px;border:1px solid var(--station-border);border-radius:8px;background:#fff;color:#172b3d;box-shadow:0 8px 24px rgba(10,40,65,.08);opacity:0;transform:translateY(7px);pointer-events:none;transition:opacity .22s,transform .22s,border-color .2s}
+    .radio-player{--station-accent:#17649a;--station-secondary:#17649a;--station-soft:#edf3f8;--station-border:#d9e0e7;width:min(390px,42%);flex:0 0 min(390px,42%);display:flex;align-items:center;gap:14px;padding:13px 15px;border:1px solid var(--station-border);border-radius:8px;background:#fff;color:#172b3d;box-shadow:0 8px 24px rgba(10,40,65,.08);opacity:1;transform:none;pointer-events:auto;transition:border-color .2s}
     .radio-player .radio-player-kicker,.radio-player .radio-player-volume{color:#647789}
     .radio-player .radio-player-name{color:#172b3d}
     .radio-player button{border-color:var(--station-border);background:#fff;color:var(--station-accent)}
@@ -91,7 +91,6 @@
     .radio-player .radio-play{background:var(--station-accent);border-color:var(--station-accent);color:#fff}
     .radio-player-volume input{accent-color:var(--station-accent)}
     .radio-eq i{background:linear-gradient(to top,var(--station-accent),var(--station-secondary))}
-    .radio-player.is-visible{opacity:1;transform:none;pointer-events:auto}
     .radio-player-art{width:76px;height:76px;flex:0 0 76px;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:#fff}
     .radio-player-art img{width:100%;height:100%;object-fit:contain}
     .radio-player-main{min-width:0;flex:1}
@@ -263,7 +262,7 @@
           <div class="eyebrow">ЕВРОПЕЙСКАЯ МЕДИАГРУППА</div>
           <h1><span class="service-name">Служба информации</span></h1>
         </div>
-        <div class="radio-player" id="radio-player" aria-label="Радиоплеер" aria-hidden="true">
+        <div class="radio-player is-visible" id="radio-player" aria-label="Радиоплеер" aria-hidden="false">
           <div class="radio-player-art"><img id="radio-player-logo" alt=""></div>
           <div class="radio-player-main">
             <div class="radio-player-kicker">СЕЙЧАС В ЭФИРЕ</div>
