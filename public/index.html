@@ -103,6 +103,7 @@
     .radio-player .radio-play{width:35px;height:35px;flex-basis:35px;background:var(--green);border-color:var(--green);color:#fff;font-size:14px}
     .radio-player-volume{display:flex;align-items:center;gap:7px;margin-top:8px;color:var(--muted)}
     .radio-player-volume input{width:100%;min-width:50px;accent-color:var(--green);cursor:pointer}
+    .radio-volume-hint{display:none}
     .radio-eq{height:20px;display:flex;align-items:flex-end;gap:3px;margin-left:auto;min-width:35px}
     .radio-eq i{display:block;width:3px;height:4px;border-radius:3px;background:var(--orange);transform-origin:center;opacity:.5}
     /* Цвета выбранной станции должны иметь приоритет над базовыми стилями плеера. */
@@ -124,7 +125,7 @@
     @keyframes radioBars{from{height:3px}to{height:var(--bar-max,16px)}}
     .station-logo{cursor:pointer}
     .station-logo:focus-visible{outline:2px solid #17629a;outline-offset:4px;border-radius:3px}
-    @media(max-width:700px){.hero-inner{align-items:flex-start}.radio-player{width:100%;flex:1 0 100%;max-width:100%;padding:10px 12px;gap:10px}.radio-player-art{width:62px;height:62px;flex-basis:62px}.radio-player-name{font-size:15px;margin-bottom:6px}.radio-player-volume{margin-top:5px}}
+    @media(max-width:700px){.hero-inner{align-items:flex-start}.radio-player{width:100%;flex:1 0 100%;max-width:100%;padding:10px 12px;gap:10px}.radio-player-art{width:62px;height:62px;flex-basis:62px}.radio-player-name{font-size:15px;margin-bottom:6px}.radio-player-volume{margin-top:5px}.radio-volume-hint{display:block;margin-top:3px;font:10px/1.35 var(--sans);color:#647789;opacity:.85}}
 
     .service-name{display:block;white-space:normal}
     .emg-mark{white-space:nowrap;font-style:normal;font-weight:700;letter-spacing:.015em}
@@ -275,6 +276,7 @@
               <div class="radio-eq" id="radio-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             </div>
             <label class="radio-player-volume"><span aria-hidden="true">−</span><input id="radio-volume" type="range" min="0" max="1" step="0.01" value="0.7" aria-label="Громкость"><span aria-hidden="true">+</span></label>
+            <div class="radio-volume-hint">Кнопки телефона — общая громкость · ползунок — громкость радио</div>
           </div>
           <audio id="radio-audio" preload="none" playsinline crossorigin="anonymous"></audio>
         </div>
