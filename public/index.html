@@ -238,12 +238,15 @@
         </div>
         <div class="hero-radio">
         <svg class="hero-art" viewBox="0 0 620 230" role="img" aria-label="Схематичный радиопередатчик и настольный радиоприёмник с надписью NEWS" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <clipPath id="radio-antenna-volume-clip"><rect id="radio-antenna-volume-mask" x="60" y="184" width="104" height="0"/></clipPath>
+          </defs>
           <g fill="none" stroke="var(--green)" stroke-linecap="round" stroke-linejoin="round">
             <path d="M28 190H585" stroke-width="1.4" opacity=".3"/>
             <circle cx="112" cy="12" r="18" stroke-width="1.5" opacity=".42"/>
             <circle cx="112" cy="12" r="29" stroke-width="1.5" opacity=".3"/>
             <circle cx="112" cy="12" r="40" stroke-width="1.5" opacity=".2"/>
-            <g id="radio-antenna-structure">
+            <g id="radio-antenna-structure" clip-path="url(#radio-antenna-volume-clip)">
               <path d="M112 48L76 184H148Z" stroke-width="2.4"/>
               <path d="M102 85H122M94 115H130M86 145H138M78 175H146" stroke-width="2"/>
               <path id="radio-antenna-shaft" d="M112 48V8" stroke-width="2.8"/>
@@ -277,7 +280,7 @@
             
           </g>
           <g fill="var(--orange)">
-            <circle id="radio-antenna-tip" cx="112" cy="8" r="4.2"/>
+            <circle id="radio-antenna-tip" cx="112" cy="8" r="4.2" clip-path="url(#radio-antenna-volume-clip)"/>
             <g transform="translate(60 0) translate(395 132) scale(1.15) translate(-395 -132)">
               <path d="M184 202H500" stroke="var(--orange)" stroke-width="2" opacity=".8"/>
               <circle cx="184" cy="202" r="2.5"/>
@@ -372,9 +375,10 @@
       radioAudio.muted=value===0;
       radioVolume.style.background='linear-gradient(to right,var(--orange) 0%,var(--orange) '+value+'%,var(--line) '+value+'%,var(--line) 100%)';
       radioVolumeValue.textContent=value+'%';
-      const antennaOpacity=String(value/100);
-      radioAntennaStructure.style.opacity=antennaOpacity;
-      radioAntennaTip.style.opacity=antennaOpacity;
+      const visibleAntennaHeight=176*value/100;
+      const antennaMask=document.getElementById('radio-antenna-volume-mask');
+      antennaMask.setAttribute('y',String(184-visibleAntennaHeight));
+      antennaMask.setAttribute('height',String(visibleAntennaHeight));
       try{localStorage.setItem('emg-radio-volume',String(value));}catch(_){}
     }
     try{
