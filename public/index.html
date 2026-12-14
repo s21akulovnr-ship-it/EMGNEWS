@@ -58,6 +58,15 @@
     [data-theme="dark"] .brand{background:transparent}
     [data-theme="dark"] .brand-logo-light{display:none}
     [data-theme="dark"] .brand-logo-dark{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
+
+    /* Шапка с логотипами — неизменная фирменная зона в обеих темах. */
+    header,[data-theme="dark"] header{background:#fff!important}
+    .masthead,[data-theme="dark"] .masthead{background:#fff!important;border-bottom-color:#e5e5e5}
+    .brand,[data-theme="dark"] .brand{background:#fff!important}
+    .brand-logo-light,[data-theme="dark"] .brand-logo-light{display:block!important;filter:none!important}
+    .brand-logo-dark,[data-theme="dark"] .brand-logo-dark{display:none!important}
+    .station-logo,[data-theme="dark"] .station-logo{filter:none!important;mix-blend-mode:normal!important;background:transparent!important}
+    .station-logo[alt="Дорожное радио"]{height:42.9px;max-width:96.8px}
     .edition{font:13px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
     .hero{position:relative;isolation:isolate;overflow:hidden;min-height:292px;padding:42px 0 38px;border-bottom:1px solid var(--line)}
     .hero:before{content:none}
@@ -186,6 +195,7 @@
       .station-logos{gap:6px 8px;margin:8px 0 0;flex:1 0 100%;justify-content:center;order:3}
       .station-logo{height:27px;max-width:clamp(48px,16vw,76px)}
       .station-logo[alt="Дорожное радио"],.station-logo[alt="Ретро FM"]{height:31px;max-width:clamp(55px,18.4vw,88px)}
+      .station-logo[alt="Дорожное радио"]{height:34.1px;max-width:clamp(60.5px,20.24vw,96.8px)}
       .station-logo[alt="Эльдорадио"]{height:29.7px;max-width:clamp(53px,17.6vw,84px)}
 
       .theme-toggle{padding:7px 9px;font-size:10px}
