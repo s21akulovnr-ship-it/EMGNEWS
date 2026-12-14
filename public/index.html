@@ -47,6 +47,10 @@
     .brand{display:flex;align-items:center;text-decoration:none;min-width:0;background:#fff;padding:7px 10px;border-radius:3px}
     .brand-logo{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
     .brand-logo-dark{display:none;filter:brightness(0) invert(1)}
+    .station-logos{display:flex;align-items:center;justify-content:center;gap:14px;min-width:0;margin-left:auto;margin-right:18px}
+    .station-logo{display:block;width:auto;height:42px;max-width:112px;object-fit:contain;object-position:center;mix-blend-mode:multiply}
+    [data-theme="dark"] .station-logo{mix-blend-mode:normal;background:#fff;border-radius:4px;padding:3px}
+
     [data-theme="dark"] .brand{background:transparent}
     [data-theme="dark"] .brand-logo-light{display:none}
     [data-theme="dark"] .brand-logo-dark{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
@@ -175,6 +179,9 @@
       .masthead-tools{gap:8px;margin-right:0;flex-shrink:0}
       .brand{padding:5px 7px}
       .brand-logo{width:clamp(104px,31vw,132px);max-height:48px}
+      .station-logos{gap:6px;margin:0 4px;flex:1;min-width:0}
+      .station-logo{height:30px;max-width:clamp(42px,13vw,64px)}
+
       .theme-toggle{padding:7px 9px;font-size:10px}
       .edition{font-size:10px;letter-spacing:.08em}
       .hero{min-height:205px;padding:25px 0 24px}
@@ -232,6 +239,10 @@
         <img class="brand-logo brand-logo-light" src="/Emg_logo.png" alt="Европейская медиагруппа">
         <img class="brand-logo-dark" src="/_blaxk%20(1).svg" alt="" aria-hidden="true">
       </a>
+      <div class="station-logos" aria-label="Радиостанции Европейской медиагруппы">
+        <img class="station-logo" src="/EuropaPlus.png" alt="Европа Плюс">
+        <img class="station-logo" src="/20170308185358!RetroFM.png" alt="Ретро FM">
+      </div>
       <div class="masthead-tools">
         
         <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Включить ночную тему">☾ Ночная</button>
