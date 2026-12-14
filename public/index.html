@@ -480,14 +480,14 @@
 
     // Компактный плеер восьми радиостанций ЕМГ.
     const radioStations=[
-      {name:'Европа Плюс',slogan:'Больше хитов, больше музыки',logo:'/EuropaPlus.png',url:'https://hls-02-europaplus.emgsound.ru/11/playlist.m3u8',type:'hls',accent:'#0756A4',secondary:'#E51D3B',soft:'#EEF4FC',border:'#C9D9EF'},
-      {name:'Ретро FM',slogan:'Лучшая музыка 70-х, 80-х и 90-х',logo:'/20170308185358!RetroFM.png',url:'https://hls-01-retro.emgsound.ru/12/playlist.m3u8',type:'hls',accent:'#E6007E',secondary:'#A90059',soft:'#FFF0F7',border:'#F0C2DA'},
-      {name:'Эльдорадио',slogan:'Музыка, проверенная временем',logo:'/Eldoradio_logo.jpg',url:'https://hls-01-eldoradio.emgsound.ru/4/playlist.m3u8',type:'hls',accent:'#F39200',secondary:'#E75B24',soft:'#FFF5E7',border:'#F2D3A5'},
-      {name:'Радио 7',slogan:'Музыка на все времена',logo:'/Радио_7_(2023).svg',url:'https://hls-01-radio7.emgsound.ru/13/playlist.m3u8',type:'hls',accent:'#FF641E',secondary:'#FF641E',soft:'#FFF2EB',border:'#F6C8B3'},
-      {name:'Дорожное радио',slogan:'Вместе в пути!',logo:'/дорожное%20радио.jpg',url:'https://hls-01-dorognoe.emgsound.ru/15/playlist.m3u8',type:'hls',accent:'#E5231B',secondary:'#FFC928',soft:'#FFF5E8',border:'#F0C7A2'},
+      {name:'Европа Плюс',slogan:'Больше хитов, больше музыки',logo:'/EuropaPlus.png',url:'http://emgregion.hostingradio.ru:8064/moscow.europaplus.mp3',type:'mp3',accent:'#0756A4',secondary:'#E51D3B',soft:'#EEF4FC',border:'#C9D9EF'},
+      {name:'Ретро FM',slogan:'Лучшая музыка 70-х, 80-х и 90-х',logo:'/20170308185358!RetroFM.png',url:'http://emgregion.hostingradio.ru:8064/moscow.retrofm.mp3',type:'mp3',accent:'#E6007E',secondary:'#A90059',soft:'#FFF0F7',border:'#F0C2DA'},
+      {name:'Эльдорадио',slogan:'Музыка, проверенная временем',logo:'/Eldoradio_logo.jpg',url:'http://eldoradio128.streamr.ru/',type:'mp3',accent:'#F39200',secondary:'#E75B24',soft:'#FFF5E7',border:'#F2D3A5'},
+      {name:'Радио 7',slogan:'Музыка на все времена',logo:'/Радио_7_(2023).svg',url:'http://radio7server.streamr.ru:8040/radio7256.mp3',type:'mp3',accent:'#FF641E',secondary:'#FF641E',soft:'#FFF2EB',border:'#F6C8B3'},
+      {name:'Дорожное радио',slogan:'Вместе в пути!',logo:'/дорожное%20радио.jpg',url:'http://emgregion.hostingradio.ru:8064/moscow.dorognoe.mp3',type:'mp3',accent:'#E5231B',secondary:'#FFC928',soft:'#FFF5E8',border:'#F0C7A2'},
       {name:'Калина Красная',slogan:'Музыка русской души',logo:'/калина%20.png',url:'https://icecast-studio21.cdnvideo.ru/KalynaK_1a',type:'mp3',accent:'#EF2638',secondary:'#171717',soft:'#FFF0F1',border:'#EFC4C8'},
       {name:'Новое Радио',slogan:'Главные русские песни!',logo:'/новое%20радио.png',url:'https://icecast-newradio.cdnvideo.ru/newradio3',type:'mp3',accent:'#F32B25',secondary:'#171717',soft:'#FFF0EF',border:'#F0C4C1'},
-      {name:'STUDIO 21',slogan:'HIP-HOP RADIO',logo:'/студио%2021.png',url:'https://stream.studio21.ru/studio2196.aacp',type:'mp3',accent:'#111111',secondary:'#777777',soft:'#F1F1F1',border:'#CFCFCF'}
+      {name:'STUDIO 21',slogan:'HIP-HOP RADIO',logo:'/студио%2021.png',url:'http://78.140.197.238:9877/msk_studio21',type:'mp3',accent:'#111111',secondary:'#777777',soft:'#F1F1F1',border:'#CFCFCF'}
     ];    const radioPlayer=document.getElementById('radio-player');
     const radioAudio=document.getElementById('radio-audio');
     const radioName=document.getElementById('radio-player-name');
