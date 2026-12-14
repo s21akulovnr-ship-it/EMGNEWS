@@ -60,6 +60,20 @@
     .eyebrow:before{content:"";width:27px;height:2px;background:#d52f32}
     h1{display:block;font:700 clamp(38px,5.1vw,58px)/1.08 var(--serif);letter-spacing:-.035em;margin:0;max-width:1000px;color:var(--ink)}
     .hero-art{display:block;width:min(390px,43%);height:auto;flex:0 1 390px;overflow:visible}
+    .hero-radio{position:relative;display:block;width:min(390px,43%);height:auto;flex:0 1 390px;min-width:0}
+    .hero-radio .hero-art{display:block;width:100%;height:auto;overflow:visible}
+    .radio-player{position:absolute;left:49.5%;top:47%;width:25.5%;height:24%;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:2px 3px;z-index:2;color:var(--green);font-family:var(--mono)}
+    .radio-player-top{display:flex;align-items:center;gap:3px;min-width:0;white-space:nowrap;overflow:hidden}
+    .radio-live-dot{width:4px;height:4px;flex:0 0 4px;border-radius:50%;background:#d52f32;box-shadow:0 0 0 2px rgba(213,47,50,.12)}
+    .radio-player-label{font-size:clamp(4px,.55vw,7px);font-weight:700;letter-spacing:.06em}
+    .radio-player-status{font-size:clamp(3px,.42vw,5px);opacity:.75;overflow:hidden;text-overflow:ellipsis}
+    .radio-player-controls{display:flex;align-items:center;gap:3px;min-width:0}
+    .radio-player select{min-width:0;width:100%;height:clamp(12px,1.7vw,20px);padding:0 2px;border:1px solid var(--green);border-radius:2px;background:var(--paper);color:var(--ink);font:600 clamp(5px,.58vw,7px) var(--sans);outline:none}
+    .radio-play{width:clamp(13px,1.8vw,21px);height:clamp(13px,1.8vw,21px);flex:0 0 clamp(13px,1.8vw,21px);display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--orange);color:#fff;font:700 clamp(7px,.8vw,10px) var(--sans);cursor:pointer}
+    .radio-play:hover{filter:brightness(1.1)}
+    .radio-play:focus-visible,.radio-player select:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+    [data-theme="dark"] .radio-player select{background:#071f38;color:#f2f7fc}
+
     .hero-art .orbit{fill:none;stroke:var(--green);stroke-width:1.5;opacity:.72}
     .hero-art .signal{fill:none;stroke:var(--green);stroke-width:2.2;stroke-linecap:round}
     .hero-art .accent{fill:#d52f32;stroke:#d52f32}
@@ -141,6 +155,17 @@
       .eyebrow:before{width:15px}
       h1{font-size:clamp(27px,7.4vw,39px);line-height:1.12;letter-spacing:-.025em}
       .hero-art{width:clamp(112px,34vw,160px);flex:0 0 clamp(112px,34vw,160px);opacity:.95}
+      .hero-inner{flex-wrap:wrap}
+      .hero-radio{width:min(100%,390px);flex:0 0 min(100%,390px);margin:8px auto 0}
+      .radio-player{position:relative;left:auto;top:auto;width:100%;height:auto;gap:6px;padding:8px 10px;margin-top:7px;border:1px solid var(--line);border-radius:5px;background:var(--white)}
+      .radio-player-top{gap:7px}
+      .radio-live-dot{width:7px;height:7px;flex-basis:7px}
+      .radio-player-label{font-size:9px;letter-spacing:.1em}
+      .radio-player-status{font-size:8px;margin-left:auto}
+      .radio-player-controls{gap:8px}
+      .radio-player select{height:36px;padding:0 9px;font-size:12px;border-radius:4px}
+      .radio-play{width:36px;height:36px;flex-basis:36px;font-size:15px}
+
       .service-name{white-space:normal}
       .hero-copy{font-size:14px;line-height:1.5}
       main{padding:24px 0 56px}
@@ -184,6 +209,7 @@
           <div class="eyebrow">ЕВРОПЕЙСКАЯ МЕДИАГРУППА</div>
           <h1><span class="service-name">Служба информации</span></h1>
         </div>
+        <div class="hero-radio">
         <svg class="hero-art" viewBox="0 0 440 230" role="img" aria-label="Схематичный радиопередатчик, антенна и радиоприёмник с надписями NEWS и Новости" xmlns="http://www.w3.org/2000/svg">
           <g fill="none" stroke="var(--green)" stroke-linecap="round" stroke-linejoin="round">
             <path d="M36 188H414" stroke-width="1.4" opacity=".35"/>
@@ -222,6 +248,28 @@
             <circle cx="411" cy="35" r="13"/><path d="M411 27V43M403 35H419"/>
           </g>
         </svg>
+        <div class="radio-player" aria-label="Радиоплеер Европейской медиагруппы">
+          <div class="radio-player-top">
+            <span class="radio-live-dot"></span>
+            <span class="radio-player-label">ЭФИР ЕМГ</span>
+            <span class="radio-player-status" id="radio-status" aria-live="polite">ГОТОВ К ВОСПРОИЗВЕДЕНИЮ</span>
+          </div>
+          <div class="radio-player-controls">
+            <select id="radio-station" aria-label="Выбрать радиостанцию">
+              <option value="europa">Европа Плюс</option>
+              <option value="dorognoe">Дорожное радио</option>
+              <option value="retro">Ретро FM</option>
+              <option value="radio7">Радио 7</option>
+              <option value="newradio">Новое Радио</option>
+              <option value="studio21">STUDIO 21</option>
+              <option value="kalina">Калина Красная</option>
+              <option value="eldoradio">Эльдорадио</option>
+            </select>
+            <button class="radio-play" id="radio-play" type="button" aria-label="Воспроизвести радио" title="Воспроизвести">▶</button>
+          </div>
+        </div>
+        <audio id="radio-audio" preload="none"></audio>
+      </div>
       </div>
     </section>
   </header>
@@ -255,7 +303,93 @@
       <span>Политика · Социальные · Афиша · Бантики</span>
     </div>
   </footer>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
   <script>
+    // Основные эфиры восьми радиостанций ЕМГ.
+    const radioStations = {
+      europa: {name:'Европа Плюс',url:'https://hls-02-europaplus.emgsound.ru/11/playlist.m3u8',type:'hls'},
+      dorognoe: {name:'Дорожное радио',url:'https://hls-01-dorognoe.emgsound.ru/15/playlist.m3u8',type:'hls'},
+      retro: {name:'Ретро FM',url:'https://hls-01-retro.emgsound.ru/12/playlist.m3u8',type:'hls'},
+      radio7: {name:'Радио 7',url:'https://hls-01-radio7.emgsound.ru/13/playlist.m3u8',type:'hls'},
+      newradio: {name:'Новое Радио',url:'https://icecast-newradio.cdnvideo.ru/newradio3',type:'audio'},
+      studio21: {name:'STUDIO 21',url:'https://icecast-studio21.cdnvideo.ru/S21cl_1s',type:'audio'},
+      kalina: {name:'Калина Красная',url:'https://icecast-studio21.cdnvideo.ru/KalynaK_1a',type:'audio'},
+      eldoradio: {name:'Эльдорадио',url:'https://hls-01-eldoradio.emgsound.ru/4/playlist.m3u8',type:'hls'}
+    };
+    const radioAudio=document.getElementById('radio-audio');
+    const radioSelect=document.getElementById('radio-station');
+    const radioPlay=document.getElementById('radio-play');
+    const radioStatus=document.getElementById('radio-status');
+    let radioHls=null;
+    let radioIsPlaying=false;
+    function radioSetStatus(value){radioStatus.textContent=value;}
+    function radioStopSource(){
+      if(radioHls){radioHls.destroy();radioHls=null;}
+      radioAudio.pause();
+      radioAudio.removeAttribute('src');
+      radioAudio.load();
+    }
+    function radioPrepareSource(station){
+      radioStopSource();
+      if(station.type==='hls'){
+        if(radioAudio.canPlayType('application/vnd.apple.mpegurl')){
+          radioAudio.src=station.url;
+        }else if(window.Hls && Hls.isSupported()){
+          radioHls=new Hls({enableWorker:true});
+          radioHls.loadSource(station.url);
+          radioHls.attachMedia(radioAudio);
+          radioHls.on(Hls.Events.ERROR,(_,data)=>{
+            if(data.fatal){radioSetStatus('ПОТОК НЕДОСТУПЕН');radioIsPlaying=false;radioUpdateButton();}
+          });
+        }else{
+          radioSetStatus('БРАУЗЕР НЕ ПОДДЕРЖИВАЕТ HLS');
+          return false;
+        }
+      }else{
+        radioAudio.src=station.url;
+      }
+      return true;
+    }
+    function radioUpdateButton(){
+      radioPlay.textContent=radioIsPlaying?'Ⅱ':'▶';
+      radioPlay.setAttribute('aria-label',radioIsPlaying?'Приостановить радио':'Воспроизвести радио');
+      radioPlay.title=radioIsPlaying?'Пауза':'Воспроизвести';
+    }
+    async function radioStart(){
+      const station=radioStations[radioSelect.value];
+      if(!station)return;
+      radioSetStatus('ПОДКЛЮЧЕНИЕ…');
+      if(!radioPrepareSource(station))return;
+      try{
+        await radioAudio.play();
+        radioIsPlaying=true;
+        radioSetStatus('В ЭФИРЕ · '+station.name.toUpperCase());
+      }catch(error){
+        radioIsPlaying=false;
+        radioSetStatus(error && error.name==='NotAllowedError'?'НАЖМИТЕ PLAY':'НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ');
+      }
+      radioUpdateButton();
+    }
+    radioPlay.addEventListener('click',()=>{
+      if(radioIsPlaying){radioAudio.pause();return;}
+      radioStart();
+    });
+    radioSelect.addEventListener('change',()=>{
+      try{localStorage.setItem('emg-radio-station',radioSelect.value);}catch(_){}
+      if(radioIsPlaying)radioStart();
+      else{radioStopSource();radioSetStatus('ВЫБРАНА · '+radioStations[radioSelect.value].name.toUpperCase());}
+    });
+    radioAudio.addEventListener('playing',()=>{radioIsPlaying=true;radioUpdateButton();radioSetStatus('В ЭФИРЕ · '+radioStations[radioSelect.value].name.toUpperCase());});
+    radioAudio.addEventListener('pause',()=>{radioIsPlaying=false;radioUpdateButton();if(radioAudio.currentSrc)radioSetStatus('ПАУЗА');});
+    radioAudio.addEventListener('waiting',()=>radioSetStatus('ЗАГРУЗКА ПОТОКА…'));
+    radioAudio.addEventListener('error',()=>{radioIsPlaying=false;radioUpdateButton();radioSetStatus('ПОТОК НЕДОСТУПЕН');});
+    try{
+      const savedRadio=localStorage.getItem('emg-radio-station');
+      if(savedRadio && radioStations[savedRadio])radioSelect.value=savedRadio;
+    }catch(_){}
+    radioSetStatus('ВЫБРАНА · '+radioStations[radioSelect.value].name.toUpperCase());
+    radioUpdateButton();
+
     let requestNumber = 0;
     let nextOffset = 0;
     let isLoading = false;
