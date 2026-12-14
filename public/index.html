@@ -50,7 +50,7 @@
     [data-theme="dark"] .brand{background:transparent}
     [data-theme="dark"] .brand-logo-light{display:none}
     [data-theme="dark"] .brand-logo-dark{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
-    .edition{font:11px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+    .edition{font:13px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
     .hero{position:relative;isolation:isolate;overflow:hidden;min-height:292px;padding:42px 0 38px;border-bottom:1px solid var(--line)}
     .hero:before{content:none}
     .hero:after{content:none}
@@ -79,7 +79,7 @@
     .section-tab:hover{border-color:var(--green);background:var(--acid)}
     .section-tab[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
     .section-placeholder{grid-column:1/-1;text-align:center;padding:56px 20px;color:var(--muted);font:13px var(--sans)}
-    .section-kicker{font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+    .section-kicker{font:13px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
     h2{font:700 clamp(28px,4vw,39px)/1.1 var(--serif);letter-spacing:-.04em;margin:0}
     .refresh{border:1px solid var(--line);background:transparent;color:var(--green);border-radius:99px;padding:10px 15px;font:600 12px var(--sans);cursor:pointer;transition:.2s}
     .refresh:hover{background:#dceaf6;border-color:#dceaf6;transform:translateY(-2px)}
@@ -133,7 +133,7 @@
       .brand{padding:5px 7px}
       .brand-logo{width:clamp(104px,31vw,132px);max-height:48px}
       .theme-toggle{padding:7px 9px;font-size:10px}
-      .edition{font-size:8px;letter-spacing:.08em}
+      .edition{font-size:10px;letter-spacing:.08em}
       .hero{min-height:205px;padding:25px 0 24px}
       .hero-inner{max-width:100%;gap:8px}
       .hero-copy-block{flex:1}
@@ -344,13 +344,13 @@
       const container=document.getElementById('feed-container');
       if (activeSection !== 'bantiki') {
         if (!append) {
-          const labels={politics:'Политика',social:'Социальные',afisha:'Афиша'};
+          const labels={politics:'Россия и мир',social:'Общество и жизнь',afisha:'Москва и область',bantiki:'Мир удивительного'};
           document.getElementById('section-heading').textContent=labels[activeSection] || 'Раздел';
           container.replaceChildren(el('div','section-placeholder','Раздел подготовлен. Подключение сбора и публикации материалов будет настроено позже.'));
         }
         return;
       }
-      document.getElementById('section-heading').textContent='Бантики';
+      document.getElementById('section-heading').textContent='Мир удивительного';
       if (isLoading || (append && !hasMore)) return;
       if (!append) {
         requestNumber++; nextOffset=0; hasMore=true;
