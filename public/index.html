@@ -62,7 +62,7 @@
     .hero-art{display:block;width:min(520px,52%);height:auto;flex:0 1 520px;overflow:visible}
     .hero-radio{position:relative;display:block;width:min(520px,52%);height:auto;flex:0 1 520px;min-width:0}
     .hero-radio .hero-art{display:block;width:100%;height:auto;overflow:visible}
-    .radio-player{position:absolute;left:40.1%;top:39%;width:30.8%;height:37%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:3px 5px;z-index:2;color:var(--green);font-family:var(--mono)}
+    .radio-player{position:absolute;left:40.1%;top:39%;width:36.8%;height:37%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:3px 5px;z-index:2;color:var(--green);font-family:var(--mono)}
     .radio-player-top{display:flex;align-items:center;gap:3px;min-width:0;white-space:nowrap;overflow:hidden}
     /* Внутри плеера оставляем только названия станций и элементы управления. */
     .radio-player-top,.radio-volume-value{display:none!important}
@@ -75,7 +75,7 @@
     .radio-logo-current{overflow:hidden}
     .radio-logo-current img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;padding:5%;box-sizing:border-box;object-fit:contain;object-position:center;margin:auto;transform:none;mix-blend-mode:multiply}
     .radio-player select{position:absolute;inset:0;z-index:3;display:block;min-width:0;max-width:100%;width:100%;height:100%;padding:0 7px;border:1px solid var(--green);border-radius:4px;background:var(--paper);color:var(--ink);font:700 clamp(10px,1.08vw,13px) var(--sans);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;outline:none;cursor:pointer}
-    .radio-play{position:absolute;left:135%;top:50%;transform:translate(-50%,-50%);width:clamp(42px,4.2vw,54px);height:clamp(42px,4.2vw,54px);flex:0 0 clamp(42px,4.2vw,54px);display:grid;place-items:center;padding:0;border:2px solid rgba(255,255,255,.8);border-radius:50%;background:var(--orange);color:#fff;font:700 clamp(17px,1.8vw,22px) var(--sans);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+    .radio-play{position:absolute;left:120%;top:50%;transform:translate(-50%,-50%);width:clamp(42px,4.2vw,54px);height:clamp(42px,4.2vw,54px);flex:0 0 clamp(42px,4.2vw,54px);display:grid;place-items:center;padding:0;border:2px solid rgba(255,255,255,.8);border-radius:50%;background:var(--orange);color:#fff;font:700 clamp(17px,1.8vw,22px) var(--sans);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.22)}
     .radio-play:hover{filter:brightness(1.1)}
     .radio-player:before,.radio-player:after{content:"";position:absolute;left:0;width:100%;height:7px;pointer-events:none;opacity:.72;background:repeating-linear-gradient(90deg,var(--green) 0 1px,transparent 1px 7px)}
     .radio-player:before{top:4px}
@@ -261,26 +261,26 @@
             </g>
             <g transform="translate(60 0)">
               <!-- корпус и верхняя ручка -->
-              <rect x="170" y="72" width="330" height="120" rx="12" stroke-width="2.6"/>
-              <path d="M260 72V59Q260 47 272 47H398Q410 47 410 59V72" stroke-width="2.2"/>
-              <path d="M274 58H396" stroke-width="1.2" opacity=".45"/>
+              <rect x="170" y="72" width="370" height="120" rx="12" stroke-width="2.6"/>
+              <path d="M280 72V59Q280 47 292 47H418Q430 47 430 59V72" stroke-width="2.2"/>
+              <path d="M294 58H416" stroke-width="1.2" opacity=".45"/>
               <!-- окантовка передней панели -->
-              <rect x="184" y="86" width="204" height="92" rx="6" stroke-width="1.7"/>
-              <rect x="194" y="96" width="184" height="72" rx="3" stroke-width="1" opacity=".42"/>
+              <rect x="184" y="86" width="244" height="92" rx="6" stroke-width="1.7"/>
+              <rect x="194" y="96" width="224" height="72" rx="3" stroke-width="1" opacity=".42"/>
               <!-- шкала настройки -->
-              <path d="M205 108H365" stroke-width="1.2"/>
-              <path d="M211 104V112M224 106V112M237 104V112M250 106V112M263 104V112M276 106V112M289 104V112M302 106V112M315 104V112M328 106V112M341 104V112M354 106V112" stroke-width="1"/>
+              <path d="M205 108H405" stroke-width="1.2"/>
+              <path d="M211 104V112M229 106V112M247 104V112M265 106V112M283 104V112M301 106V112M319 104V112M337 106V112M355 104V112M373 106V112M391 104V112" stroke-width="1"/>
               <!-- решётка динамика -->
-              <rect x="402" y="91" width="82" height="82" rx="5" stroke-width="1.5"/>
-              <path d="M411 101V163M420 101V163M429 101V163M438 101V163M447 101V163M456 101V163M465 101V163M474 101V163" stroke-width="1.1" opacity=".7"/>
-              <path d="M407 108H479M407 119H479M407 130H479M407 141H479M407 152H479" stroke-width=".8" opacity=".45"/>
+              <rect x="442" y="91" width="82" height="82" rx="5" stroke-width="1.5"/>
+              <path d="M451 101V163M460 101V163M469 101V163M478 101V163M487 101V163M496 101V163M505 101V163M514 101V163" stroke-width="1.1" opacity=".7"/>
+              <path d="M447 108H519M447 119H519M447 130H519M447 141H519M447 152H519" stroke-width=".8" opacity=".45"/>
               <!-- ручки управления -->
-              <circle cx="500" cy="103" r="8" stroke-width="1.6"/>
-              <circle cx="500" cy="103" r="2" fill="var(--orange)" stroke="var(--orange)"/>
-              <circle cx="500" cy="158" r="8" stroke-width="1.6"/>
-              <circle cx="500" cy="158" r="2" fill="var(--green)" stroke="none"/>
-              <path d="M170 181H500" stroke-width="1" opacity=".35"/>
-              <path d="M184 192V198M486 192V198" stroke-width="2"/>
+              <circle cx="540" cy="103" r="8" stroke-width="1.6"/>
+              <circle cx="540" cy="103" r="2" fill="var(--orange)" stroke="var(--orange)"/>
+              <circle cx="540" cy="158" r="8" stroke-width="1.6"/>
+              <circle cx="540" cy="158" r="2" fill="var(--green)" stroke="none"/>
+              <path d="M170 181H540" stroke-width="1" opacity=".35"/>
+              <path d="M184 192V198M526 192V198" stroke-width="2"/>
             </g>
           </g>
           <g transform="translate(60 0)" fill="var(--green)" font-family="'DM Mono',monospace" text-anchor="middle">
