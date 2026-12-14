@@ -79,6 +79,29 @@
     /* Внутри плеера оставляем только названия станций и элементы управления. */
 
 
+
+    .radio-player{width:min(390px,42%);flex:0 0 min(390px,42%);display:flex;align-items:center;gap:14px;padding:13px 15px;border:1px solid var(--line);border-radius:8px;background:var(--white);box-shadow:0 8px 24px rgba(10,40,65,.08);opacity:0;transform:translateY(7px);pointer-events:none;transition:opacity .22s,transform .22s}
+    .radio-player.is-visible{opacity:1;transform:none;pointer-events:auto}
+    .radio-player-art{width:76px;height:76px;flex:0 0 76px;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:#fff}
+    .radio-player-art img{width:100%;height:100%;object-fit:contain}
+    .radio-player-main{min-width:0;flex:1}
+    .radio-player-kicker{font:10px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+    .radio-player-name{font:700 17px/1.2 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:9px}
+    .radio-player-controls{display:flex;align-items:center;gap:7px}
+    .radio-player button{width:31px;height:31px;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--ink);font:700 16px var(--sans);cursor:pointer;display:grid;place-items:center;flex:0 0 31px}
+    .radio-player button:hover{background:var(--acid)}
+    .radio-player .radio-play{width:35px;height:35px;flex-basis:35px;background:var(--green);border-color:var(--green);color:#fff;font-size:14px}
+    .radio-player-volume{display:flex;align-items:center;gap:7px;margin-top:8px;color:var(--muted)}
+    .radio-player-volume input{width:100%;min-width:50px;accent-color:var(--green);cursor:pointer}
+    .radio-eq{height:20px;display:flex;align-items:center;gap:3px;margin-left:auto;min-width:35px}
+    .radio-eq i{display:block;width:3px;height:4px;border-radius:3px;background:var(--orange);transform-origin:center;opacity:.5}
+    .radio-player.is-playing .radio-eq i{opacity:1;animation:radioBars .65s ease-in-out infinite alternate}
+    .radio-eq i:nth-child(2){animation-delay:-.18s}.radio-eq i:nth-child(3){animation-delay:-.42s}.radio-eq i:nth-child(4){animation-delay:-.28s}.radio-eq i:nth-child(5){animation-delay:-.52s}
+    @keyframes radioBars{from{height:4px}to{height:19px}}
+    .station-logo{cursor:pointer}
+    .station-logo:focus-visible{outline:2px solid #17629a;outline-offset:4px;border-radius:3px}
+    @media(max-width:700px){.hero-inner{align-items:flex-start}.radio-player{width:100%;flex:1 0 100%;max-width:100%;padding:10px 12px;gap:10px}.radio-player-art{width:62px;height:62px;flex-basis:62px}.radio-player-name{font-size:15px;margin-bottom:6px}.radio-player-volume{margin-top:5px}}
+
     .service-name{display:block;white-space:normal}
     .emg-mark{white-space:nowrap;font-style:normal;font-weight:700;letter-spacing:.015em}
     .emg-mark .emg-blue{color:#0b4778}
@@ -218,6 +241,21 @@
           <div class="eyebrow">ЕВРОПЕЙСКАЯ МЕДИАГРУППА</div>
           <h1><span class="service-name">Служба информации</span></h1>
         </div>
+        <div class="radio-player" id="radio-player" aria-label="Радиоплеер" aria-hidden="true">
+          <div class="radio-player-art"><img id="radio-player-logo" alt=""></div>
+          <div class="radio-player-main">
+            <div class="radio-player-kicker">СЕЙЧАС В ЭФИРЕ</div>
+            <div class="radio-player-name" id="radio-player-name">Выберите радиостанцию</div>
+            <div class="radio-player-controls">
+              <button type="button" id="radio-prev" aria-label="Предыдущая станция">‹</button>
+              <button type="button" class="radio-play" id="radio-play" aria-label="Воспроизвести">▶</button>
+              <button type="button" id="radio-next" aria-label="Следующая станция">›</button>
+              <div class="radio-eq" id="radio-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <label class="radio-player-volume"><span aria-hidden="true">−</span><input id="radio-volume" type="range" min="0" max="1" step="0.01" value="0.7" aria-label="Громкость"><span aria-hidden="true">+</span></label>
+          </div>
+          <audio id="radio-audio" preload="none" playsinline crossorigin="anonymous"></audio>
+        </div>
       </div>
     </section>
   <main class="wrap">
@@ -250,6 +288,7 @@
       <span>Политика · Социальные · Афиша · Бантики</span>
     </div>
   </footer>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
   <script>
     let requestNumber = 0;
     let nextOffset = 0;
@@ -422,6 +461,66 @@
       updateDateControls(); loadNews(false);
     });
     document.getElementById('refresh-button').addEventListener('click',()=>loadNews(false));
+
+    // Компактный плеер восьми радиостанций ЕМГ.
+    const radioStations=[
+      {name:'Европа Плюс',logo:'/EuropaPlus.png',url:'https://hls-02-europaplus.emgsound.ru/11/playlist.m3u8',type:'hls'},
+      {name:'Ретро FM',logo:'/20170308185358!RetroFM.png',url:'https://hls-01-retro.emgsound.ru/12/playlist.m3u8',type:'hls'},
+      {name:'Эльдорадио',logo:'/Eldoradio_logo.jpg',url:'https://hls-01-eldoradio.emgsound.ru/4/playlist.m3u8',type:'hls'},
+      {name:'Радио 7',logo:'/Радио_7_(2023).svg',url:'https://hls-01-radio7.emgsound.ru/13/playlist.m3u8',type:'hls'},
+      {name:'Дорожное радио',logo:'/дорожное%20радио.jpg',url:'https://hls-01-dorognoe.emgsound.ru/15/playlist.m3u8',type:'hls'},
+      {name:'Калина Красная',logo:'/калина%20.png',url:'https://icecast-studio21.cdnvideo.ru/KalynaK_1a',type:'mp3'},
+      {name:'Новое Радио',logo:'/новое%20радио.png',url:'https://icecast.newradio.cdnvideo.ru/newradio3',type:'mp3'},
+      {name:'STUDIO 21',logo:'/студио%2021.png',url:'https://icecast-studio21.cdnvideo.ru/S21cl_1s',type:'mp3'}
+    ];
+    const radioPlayer=document.getElementById('radio-player');
+    const radioAudio=document.getElementById('radio-audio');
+    const radioName=document.getElementById('radio-player-name');
+    const radioLogo=document.getElementById('radio-player-logo');
+    const radioPlay=document.getElementById('radio-play');
+    const radioVolume=document.getElementById('radio-volume');
+    let radioIndex=-1,radioHls=null;
+    function stopRadioEngine(){if(radioHls){radioHls.destroy();radioHls=null;}radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load();}
+    function setRadioPlaying(playing){
+      radioPlayer.classList.toggle('is-playing',playing);
+      radioPlay.textContent=playing?'Ⅱ':'▶';
+      radioPlay.setAttribute('aria-label',playing?'Приостановить':'Воспроизвести');
+    }
+    async function selectRadio(index,autoplay=true){
+      radioIndex=(index+radioStations.length)%radioStations.length;
+      const station=radioStations[radioIndex];
+      radioPlayer.classList.add('is-visible');radioPlayer.setAttribute('aria-hidden','false');
+      radioName.textContent=station.name;radioLogo.src=station.logo;radioLogo.alt=station.name;
+      stopRadioEngine();setRadioPlaying(false);radioAudio.volume=Number(radioVolume.value);
+      try{
+        if(station.type==='hls'){
+          if(radioAudio.canPlayType('application/vnd.apple.mpegurl')){radioAudio.src=station.url;}
+          else if(window.Hls&&Hls.isSupported()){
+            radioHls=new Hls({enableWorker:true});radioHls.loadSource(station.url);radioHls.attachMedia(radioAudio);
+          }else{throw new Error('Браузер не поддерживает HLS');}
+        }else{radioAudio.src=station.url;}
+        if(autoplay){await radioAudio.play();setRadioPlaying(true);}
+      }catch(error){console.warn('Radio playback:',error);setRadioPlaying(false);}
+    }
+    document.querySelectorAll('.station-logo').forEach((logo,index)=>{
+      logo.setAttribute('role','button');logo.setAttribute('tabindex','0');
+      logo.setAttribute('aria-label','Слушать '+radioStations[index].name);
+      logo.addEventListener('click',()=>selectRadio(index,true));
+      logo.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();selectRadio(index,true);}});
+    });
+    document.getElementById('radio-prev').addEventListener('click',()=>{if(radioIndex>=0)selectRadio(radioIndex-1,true);});
+    document.getElementById('radio-next').addEventListener('click',()=>{if(radioIndex>=0)selectRadio(radioIndex+1,true);});
+    radioPlay.addEventListener('click',async()=>{
+      if(radioIndex<0){selectRadio(0,true);return;}
+      if(radioAudio.paused){try{await radioAudio.play();setRadioPlaying(true);}catch(error){setRadioPlaying(false);}}
+      else{radioAudio.pause();setRadioPlaying(false);}
+    });
+    radioVolume.addEventListener('input',()=>{radioAudio.volume=Number(radioVolume.value);});
+    radioAudio.addEventListener('playing',()=>setRadioPlaying(true));
+    radioAudio.addEventListener('pause',()=>setRadioPlaying(false));
+    radioAudio.addEventListener('error',()=>setRadioPlaying(false));
+    radioAudio.addEventListener('waiting',()=>radioPlayer.classList.remove('is-playing'));
+
     const themeButton=document.getElementById('theme-toggle');
     function applyTheme(theme) {
       document.documentElement.dataset.theme=theme;
