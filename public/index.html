@@ -62,7 +62,7 @@
     .hero-art{display:block;width:min(520px,52%);height:auto;flex:0 1 520px;overflow:visible}
     .hero-radio{position:relative;display:block;width:min(520px,52%);height:auto;flex:0 1 520px;min-width:0}
     .hero-radio .hero-art{display:block;width:100%;height:auto;overflow:visible}
-    .radio-player{position:absolute;left:40%;top:42%;width:34%;height:34%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:3px 5px;z-index:2;color:var(--green);font-family:var(--mono)}
+    .radio-player{position:absolute;left:38.4%;top:42%;width:39.1%;height:34%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:3px 5px;z-index:2;color:var(--green);font-family:var(--mono)}
     .radio-player-top{display:flex;align-items:center;gap:3px;min-width:0;white-space:nowrap;overflow:hidden}
     .radio-live-dot{width:4px;height:4px;flex:0 0 4px;border-radius:50%;background:#d52f32;box-shadow:0 0 0 2px rgba(213,47,50,.12)}
     .radio-player-label{display:none}
@@ -71,19 +71,20 @@
     .radio-player select{min-width:0;width:100%;height:clamp(19px,2.35vw,28px);padding:0 4px;border:1px solid var(--green);border-radius:3px;background:var(--paper);color:var(--ink);font:700 clamp(8px,.9vw,11px) var(--sans);outline:none}
     .radio-play{width:clamp(19px,2.35vw,28px);height:clamp(19px,2.35vw,28px);flex:0 0 clamp(19px,2.35vw,28px);display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--orange);color:#fff;font:700 clamp(9px,1vw,12px) var(--sans);cursor:pointer}
     .radio-play:hover{filter:brightness(1.1)}
-    .radio-volume-row{display:flex;align-items:center;gap:5px;min-width:0;padding:1px 2px}
+    .radio-volume-row{display:grid;grid-template-columns:9px minmax(0,1fr) 9px 23px;grid-template-rows:auto 13px;align-items:center;column-gap:5px;min-width:0;padding:1px 2px}
     .radio-volume-icon{font:700 9px var(--mono);opacity:.75}
     .radio-volume{appearance:none;-webkit-appearance:none;flex:1;min-width:0;height:4px;border-radius:99px;background:linear-gradient(to right,var(--orange) 0%,var(--orange) 75%,var(--line) 75%,var(--line) 100%);cursor:pointer;outline:none}
     .radio-volume::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:var(--orange);border:2px solid var(--paper);box-shadow:0 0 0 1px var(--orange)}
     .radio-volume::-moz-range-thumb{width:8px;height:8px;border-radius:50%;background:var(--orange);border:2px solid var(--paper);box-shadow:0 0 0 1px var(--orange)}
     .radio-volume:focus-visible{outline:2px solid var(--orange);outline-offset:4px}
     .radio-volume-value{min-width:23px;text-align:right;font:clamp(5px,.55vw,7px) var(--mono);opacity:.8}
-    .radio-equalizer{height:13px;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 5px;border-top:1px solid rgba(50,110,85,.22)}
-    .radio-equalizer span{display:block;width:3px;height:3px;flex:0 0 3px;border-radius:2px;background:var(--orange);opacity:.8;transform-origin:center}
+    .radio-equalizer{grid-column:2;grid-row:2;width:100%;height:13px;display:flex;align-items:center;justify-content:space-between;gap:0;padding:0;border:0}
+    .radio-equalizer span{display:block;width:3px;height:3px;flex:0 0 3px;border-radius:2px;background:var(--orange);opacity:.9;transform-origin:center}
     .radio-player.is-playing .radio-equalizer span{animation:radio-eq .72s ease-in-out infinite alternate}
     .radio-player.is-playing .radio-equalizer span:nth-child(3n){animation-duration:.48s}
     .radio-player.is-playing .radio-equalizer span:nth-child(3n + 1){animation-duration:.9s}
     .radio-player.is-playing .radio-equalizer span:nth-child(4n){animation-delay:-.3s}
+    .radio-equalizer span:nth-child(1){background:#ff3434}.radio-equalizer span:nth-child(2){background:#ff762e}.radio-equalizer span:nth-child(3){background:#ffb52e}.radio-equalizer span:nth-child(4){background:#ffe23b}.radio-equalizer span:nth-child(5){background:#b8e63d}.radio-equalizer span:nth-child(6){background:#62d84b}.radio-equalizer span:nth-child(7){background:#29c98b}.radio-equalizer span:nth-child(8){background:#20c9c9}.radio-equalizer span:nth-child(9){background:#28a9ed}.radio-equalizer span:nth-child(10){background:#3978f6}.radio-equalizer span:nth-child(11){background:#594fe8}.radio-equalizer span:nth-child(12){background:#8248dc}.radio-equalizer span:nth-child(13){background:#aa45c9}.radio-equalizer span:nth-child(14){background:#d044ad}.radio-equalizer span:nth-child(15){background:#ee4c8b}.radio-equalizer span:nth-child(16){background:#ff6680}.radio-equalizer span:nth-child(17){background:#ff3434}
     @keyframes radio-eq{0%{transform:scaleY(.55);opacity:.55}100%{transform:scaleY(3.8);opacity:1}}
 
     .radio-play:focus-visible,.radio-player select:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
@@ -186,7 +187,7 @@
       .radio-volume::-webkit-slider-thumb{width:14px;height:14px}
       .radio-volume::-moz-range-thumb{width:12px;height:12px}
       .radio-volume-value{font-size:10px;min-width:30px}
-      .radio-equalizer{height:17px;gap:4px}.radio-equalizer span{width:4px;flex-basis:4px}
+      .radio-equalizer{height:17px;gap:0}.radio-equalizer span{width:4px;flex-basis:4px}
 
       .service-name{white-space:normal}
       .hero-copy{font-size:14px;line-height:1.5}
@@ -242,7 +243,7 @@
             <path d="M102 85H122M94 115H130M86 145H138M78 175H146" stroke-width="2"/>
             <path d="M112 48V8" stroke-width="2.8"/>
             <path d="M65 184L78 184M146 184L160 184" stroke-width="2"/>
-            <g transform="translate(60 0)">
+            <g transform="translate(60 0) translate(395 132) scale(1.15) translate(-395 -132)">
               <!-- корпус и верхняя ручка -->
               <rect x="170" y="72" width="330" height="120" rx="12" stroke-width="2.6"/>
               <path d="M260 72V59Q260 47 272 47H398Q410 47 410 59V72" stroke-width="2.2"/>
@@ -266,13 +267,12 @@
               <path d="M184 192V198M486 192V198" stroke-width="2"/>
             </g>
           </g>
-          <g transform="translate(60 0)" fill="var(--green)" font-family="'DM Mono',monospace" text-anchor="middle">
+          <g transform="translate(60 0) translate(395 132) scale(1.15) translate(-395 -132)" fill="var(--green)" font-family="'DM Mono',monospace" text-anchor="middle">
             <text x="286" y="137" font-size="17" font-weight="500" letter-spacing="2">EMG RADIO</text>
-            <text x="286" y="151" font-size="7.5" letter-spacing="1.1">ВЫБОР СТАНЦИИ</text>
           </g>
           <g fill="var(--orange)">
             <circle cx="112" cy="8" r="4.2"/>
-            <g transform="translate(60 0)">
+            <g transform="translate(60 0) translate(395 132) scale(1.15) translate(-395 -132)">
               <path d="M184 202H500" stroke="var(--orange)" stroke-width="2" opacity=".8"/>
               <circle cx="184" cy="202" r="2.5"/>
             </g>
