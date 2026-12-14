@@ -192,6 +192,13 @@
       .radio-play{position:static;transform:none;width:36px;height:36px;flex-basis:36px;font-size:15px;box-shadow:none;border:0}
       .radio-antenna-volume{left:14.8%;top:2%;width:6.5%;height:78%}
       .radio-equalizer{height:17px;gap:4px}.radio-equalizer span{width:4px;flex-basis:4px}
+      .radio-player.is-docked{height:62px!important;min-height:62px!important;padding:7px 12px!important;gap:9px!important}
+      .radio-player.is-docked .radio-player-top{flex:1 1 auto;min-width:0}
+      .radio-player.is-docked .radio-player-status{font-size:9px!important}
+      .radio-player.is-docked .radio-player-controls{flex:0 1 58%;gap:8px}
+      .radio-player.is-docked .radio-player select{height:38px;font-size:11px}
+      .radio-player.is-docked .radio-play{width:42px;height:42px;flex-basis:42px;font-size:17px}
+
 
       .service-name{white-space:normal}
       .hero-copy{font-size:14px;line-height:1.5}
@@ -215,6 +222,28 @@
       .hero:after{display:none}
     }
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+  
+    /* Компактный эфирный плеер, закреплённый у нижнего края экрана. */
+    .radio-player.is-docked{
+      position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;
+      width:100%!important;height:68px!important;min-height:68px!important;box-sizing:border-box;
+      display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;
+      gap:clamp(10px,2vw,24px)!important;padding:9px max(16px,calc((100vw - 1120px)/2))!important;
+      border-top:1px solid var(--line);border-radius:0!important;background:var(--white)!important;
+      box-shadow:0 -5px 22px rgba(0,0,0,.12);z-index:1000;color:var(--green);
+      transform:translateY(110%);visibility:hidden;transition:transform .24s ease,visibility .24s;
+    }
+    .radio-player.is-docked.is-dock-visible{transform:translateY(0);visibility:visible}
+    .radio-player.is-docked:before,.radio-player.is-docked:after{display:none!important}
+    .radio-player.is-docked .radio-player-top{display:flex!important;flex:1 1 auto;min-width:0;overflow:hidden}
+    .radio-player.is-docked .radio-player-status{display:block!important;font:700 11px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .radio-player.is-docked .radio-player-controls{display:flex;flex:0 1 420px;align-items:center;gap:12px;min-width:0}
+    .radio-player.is-docked .radio-player select{width:100%;height:40px;min-width:0;font-size:12px}
+    .radio-player.is-docked .radio-play{position:static;transform:none;width:44px;height:44px;flex:0 0 44px;font-size:18px}
+    .radio-player.is-docked .radio-volume-value{display:none!important}
+    body.radio-dock-open{padding-bottom:76px}
+    [data-theme="dark"] .radio-player.is-docked{background:#0d3151!important;border-color:#245578;box-shadow:0 -5px 22px rgba(0,0,0,.3)}
+
   </style>
 </head>
 <body>
@@ -387,6 +416,13 @@
     }catch(_){}
     radioApplyVolume();
     radioVolume.addEventListener('input',radioApplyVolume);
+    const radioPlayerDock=document.querySelector('.radio-player');
+    document.body.appendChild(radioPlayerDock);
+    radioPlayerDock.classList.add('is-docked');
+    function radioShowDock(){
+      document.body.classList.add('radio-dock-open');
+      radioPlayerDock.classList.add('is-dock-visible');
+    }
     let radioHls=null;
     let radioIsPlaying=false;
     function radioSetStatus(value){radioStatus.textContent=value;}
@@ -438,6 +474,7 @@
       radioUpdateButton();
     }
     radioPlay.addEventListener('click',()=>{
+      radioShowDock();
       if(radioIsPlaying){radioAudio.pause();return;}
       radioStart();
     });
