@@ -49,9 +49,11 @@
     .brand-logo-dark{display:none;filter:brightness(0) invert(1)}
     .station-logos{display:flex;align-items:center;justify-content:flex-end;flex:1;flex-wrap:wrap;gap:9px 12px;min-width:0;margin-left:auto;margin-right:18px}
     .station-logo{display:block;width:auto;height:34px;max-width:76px;object-fit:contain;object-position:center;mix-blend-mode:multiply}
-    .station-logo[alt="Дорожное радио"],.station-logo[alt="Ретро FM"],.station-logo[alt="Эльдорадио"]{height:39px;max-width:88px}
-    [data-theme="dark"] .station-logo{background:transparent;border:0;border-radius:0;padding:0;filter:grayscale(1) brightness(0);mix-blend-mode:darken}
-    [data-theme="dark"] .station-logo:nth-child(odd){filter:grayscale(1) brightness(0) invert(1);mix-blend-mode:lighten}
+    .station-logo[alt="Дорожное радио"],.station-logo[alt="Ретро FM"]{height:39px;max-width:88px}
+    .station-logo[alt="Эльдорадио"]{height:37.5px;max-width:84px}
+    [data-theme="dark"] .station-logo{background:transparent;border:0;border-radius:0;padding:0}
+    [data-theme="dark"] .station-logo:nth-child(odd){filter:grayscale(1) brightness(0);mix-blend-mode:multiply;drop-shadow:0 0 1px rgba(255,255,255,.95)}
+    [data-theme="dark"] .station-logo:nth-child(even){filter:grayscale(1) brightness(0) invert(1);mix-blend-mode:screen}
 
     [data-theme="dark"] .brand{background:transparent}
     [data-theme="dark"] .brand-logo-light{display:none}
@@ -183,7 +185,8 @@
       .brand-logo{width:clamp(104px,31vw,132px);max-height:48px}
       .station-logos{gap:6px 8px;margin:8px 0 0;flex:1 0 100%;justify-content:center;order:3}
       .station-logo{height:27px;max-width:clamp(48px,16vw,76px)}
-      .station-logo[alt="Дорожное радио"],.station-logo[alt="Ретро FM"],.station-logo[alt="Эльдорадио"]{height:31px;max-width:clamp(55px,18.4vw,88px)}
+      .station-logo[alt="Дорожное радио"],.station-logo[alt="Ретро FM"]{height:31px;max-width:clamp(55px,18.4vw,88px)}
+      .station-logo[alt="Эльдорадио"]{height:29.7px;max-width:clamp(53px,17.6vw,84px)}
 
       .theme-toggle{padding:7px 9px;font-size:10px}
       .edition{font-size:10px;letter-spacing:.08em}
