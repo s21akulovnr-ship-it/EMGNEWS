@@ -46,6 +46,10 @@
     .theme-toggle:hover{background:var(--acid)}
     .brand{display:flex;align-items:center;text-decoration:none;min-width:0;background:#fff;padding:7px 10px;border-radius:3px}
     .brand-logo{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
+    .brand-logo-dark{display:none;filter:brightness(0) invert(1)}
+    [data-theme="dark"] .brand{background:transparent}
+    [data-theme="dark"] .brand-logo-light{display:none}
+    [data-theme="dark"] .brand-logo-dark{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
     .edition{font:11px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
     .hero{position:relative;isolation:isolate;overflow:hidden;min-height:292px;padding:42px 0 38px;border-bottom:1px solid var(--line)}
     .hero:before{content:none}
@@ -166,7 +170,8 @@
   <header>
     <div class="masthead">
       <a class="brand" href="/" aria-label="Европейская медиагруппа — Европейские бантики">
-        <img class="brand-logo" src="/Emg_logo.png" alt="Европейская медиагруппа">
+        <img class="brand-logo brand-logo-light" src="/Emg_logo.png" alt="Европейская медиагруппа">
+        <img class="brand-logo-dark" src="/_blaxk%20(1).svg" alt="" aria-hidden="true">
       </a>
       <div class="masthead-tools">
         
