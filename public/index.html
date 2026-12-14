@@ -71,6 +71,14 @@
     .radio-player select{min-width:0;width:100%;height:clamp(19px,2.35vw,28px);padding:0 4px;border:1px solid var(--green);border-radius:3px;background:var(--paper);color:var(--ink);font:700 clamp(8px,.9vw,11px) var(--sans);outline:none}
     .radio-play{width:clamp(19px,2.35vw,28px);height:clamp(19px,2.35vw,28px);flex:0 0 clamp(19px,2.35vw,28px);display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--orange);color:#fff;font:700 clamp(9px,1vw,12px) var(--sans);cursor:pointer}
     .radio-play:hover{filter:brightness(1.1)}
+    .radio-volume-row{display:flex;align-items:center;gap:5px;min-width:0;padding:1px 2px}
+    .radio-volume-icon{font:700 9px var(--mono);opacity:.75}
+    .radio-volume{appearance:none;-webkit-appearance:none;flex:1;min-width:0;height:4px;border-radius:99px;background:linear-gradient(to right,var(--orange) 0%,var(--orange) 75%,var(--line) 75%,var(--line) 100%);cursor:pointer;outline:none}
+    .radio-volume::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:var(--orange);border:2px solid var(--paper);box-shadow:0 0 0 1px var(--orange)}
+    .radio-volume::-moz-range-thumb{width:8px;height:8px;border-radius:50%;background:var(--orange);border:2px solid var(--paper);box-shadow:0 0 0 1px var(--orange)}
+    .radio-volume:focus-visible{outline:2px solid var(--orange);outline-offset:4px}
+    .radio-volume-value{min-width:23px;text-align:right;font:clamp(5px,.55vw,7px) var(--mono);opacity:.8}
+
     .radio-play:focus-visible,.radio-player select:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
     [data-theme="dark"] .radio-player select{background:#071f38;color:#f2f7fc}
 
@@ -165,6 +173,12 @@
       .radio-player-controls{gap:8px}
       .radio-player select{height:36px;padding:0 9px;font-size:12px;border-radius:4px}
       .radio-play{width:36px;height:36px;flex-basis:36px;font-size:15px}
+      .radio-volume-row{gap:8px;padding:4px 3px 2px}
+      .radio-volume-icon{font-size:12px}
+      .radio-volume{height:5px}
+      .radio-volume::-webkit-slider-thumb{width:14px;height:14px}
+      .radio-volume::-moz-range-thumb{width:12px;height:12px}
+      .radio-volume-value{font-size:10px;min-width:30px}
 
       .service-name{white-space:normal}
       .hero-copy{font-size:14px;line-height:1.5}
@@ -268,6 +282,13 @@
             </select>
             <button class="radio-play" id="radio-play" type="button" aria-label="Воспроизвести радио" title="Воспроизвести">▶</button>
           </div>
+          <div class="radio-volume-row">
+            <span class="radio-volume-icon" aria-hidden="true">−</span>
+            <input id="radio-volume" class="radio-volume" type="range" min="0" max="100" value="75" step="1" aria-label="Громкость">
+            <span class="radio-volume-icon" aria-hidden="true">+</span>
+            <span id="radio-volume-value" class="radio-volume-value">75%</span>
+          </div>
+          </div>
         </div>
         <audio id="radio-audio" preload="none"></audio>
       </div>
@@ -321,6 +342,22 @@
     const radioSelect=document.getElementById('radio-station');
     const radioPlay=document.getElementById('radio-play');
     const radioStatus=document.getElementById('radio-status');
+    const radioVolume=document.getElementById('radio-volume');
+    const radioVolumeValue=document.getElementById('radio-volume-value');
+    function radioApplyVolume(){
+      const value=Number(radioVolume.value);
+      radioAudio.volume=value/100;
+      radioAudio.muted=value===0;
+      radioVolume.style.background='linear-gradient(to right,var(--orange) 0%,var(--orange) '+value+'%,var(--line) '+value+'%,var(--line) 100%)';
+      radioVolumeValue.textContent=value+'%';
+      try{localStorage.setItem('emg-radio-volume',String(value));}catch(_){}
+    }
+    try{
+      const savedVolume=localStorage.getItem('emg-radio-volume');
+      if(savedVolume!==null && Number.isFinite(Number(savedVolume)))radioVolume.value=String(Math.max(0,Math.min(100,Number(savedVolume))));
+    }catch(_){}
+    radioApplyVolume();
+    radioVolume.addEventListener('input',radioApplyVolume);
     let radioHls=null;
     let radioIsPlaying=false;
     function radioSetStatus(value){radioStatus.textContent=value;}
