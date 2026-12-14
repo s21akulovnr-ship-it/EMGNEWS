@@ -287,7 +287,8 @@
             <circle cx="600" cy="35" r="9"/><path d="M600 29V41M594 35H606"/>
           </g>
         </svg>
-        <input id="radio-volume" class="radio-antenna-volume" type="range" min="0" max="100" value="75" step="1" aria-label="Громкость — регулировка антенной">\n        <div class="radio-player" aria-label="Радиоплеер Европейской медиагруппы">
+        <input id="radio-volume" class="radio-antenna-volume" type="range" min="0" max="100" value="75" step="1" aria-label="Громкость — регулировка антенной">
+        <div class="radio-player" aria-label="Радиоплеер Европейской медиагруппы">
           <div class="radio-player-top">
             <span class="radio-live-dot"></span>
             <span class="radio-player-status" id="radio-status" aria-live="polite">ГОТОВ К ВОСПРОИЗВЕДЕНИЮ</span>
@@ -305,6 +306,7 @@
             </select>
             <button class="radio-play" id="radio-play" type="button" aria-label="Воспроизвести радио" title="Воспроизвести">▶</button>
           </div>
+          <span id="radio-volume-value" class="radio-volume-value" aria-hidden="true">75%</span>
         </div>
         <audio id="radio-audio" preload="none"></audio>
       </div>
