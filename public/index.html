@@ -62,7 +62,7 @@
     .hero-art{display:block;width:min(520px,52%);height:auto;flex:0 1 520px;overflow:visible}
     .hero-radio{position:relative;display:block;width:min(520px,52%);height:auto;flex:0 1 520px;min-width:0}
     .hero-radio .hero-art{display:block;width:100%;height:auto;overflow:visible}
-    .radio-player{position:absolute;left:39.35%;top:37.4%;width:39.35%;height:40%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:3px 5px;z-index:2;color:var(--green);font-family:var(--mono)}
+    .radio-player{position:absolute;left:39.35%;top:28.67%;width:39.35%;height:55.67%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:3px 5px;z-index:2;color:var(--green);font-family:var(--mono)}
     .radio-player-top{display:flex;align-items:center;gap:3px;min-width:0;white-space:nowrap;overflow:hidden}
     /* Внутри плеера оставляем только названия станций и элементы управления. */
     .radio-player-top,.radio-volume-value{display:none!important}
@@ -191,10 +191,10 @@
       .radio-live-dot{width:7px;height:7px;flex-basis:7px}
       .radio-player-label{display:none}
       .radio-player-status{font-size:10px;margin-left:auto;letter-spacing:0}
-      .radio-player-controls{gap:8px;min-height:76px}
-      .radio-logo-current{position:relative;inset:auto;width:100%;height:76px;min-height:76px;flex:1 1 auto}
+      .radio-player-controls{gap:8px;min-height:132px}
+      .radio-logo-current{position:relative;inset:auto;width:100%;height:132px;min-height:132px;flex:1 1 auto}
       .radio-logo-current img{width:100%;height:100%;max-width:100%;max-height:100%;transform:none}
-      .radio-player select{position:relative;inset:auto;height:76px;min-width:0;max-width:100%;padding:0 7px;font-size:13px;border-radius:4px;flex:1}
+      .radio-player select{position:relative;inset:auto;height:132px;min-width:0;max-width:100%;padding:0 7px;font-size:13px;border-radius:4px;flex:1}
       .radio-play{position:static;transform:none;width:36px;height:36px;flex-basis:36px;font-size:15px;box-shadow:none;border:0}
       .radio-antenna-volume{left:14.8%;top:2%;width:6.5%;height:78%}
       .radio-equalizer{height:17px;gap:4px}.radio-equalizer span{width:4px;flex-basis:4px}
@@ -244,12 +244,12 @@
           <h1><span class="service-name">Служба информации</span></h1>
         </div>
         <div class="hero-radio">
-        <svg class="hero-art" viewBox="0 0 620 230" role="img" aria-label="Схематичный радиопередатчик и настольный радиоприёмник с надписью NEWS" xmlns="http://www.w3.org/2000/svg">
+        <svg class="hero-art" viewBox="0 0 620 300" role="img" aria-label="Схематичный радиопередатчик и настольный радиоприёмник с надписью NEWS" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <clipPath id="radio-antenna-volume-clip"><rect id="radio-antenna-volume-mask" x="60" y="184" width="104" height="0"/></clipPath>
           </defs>
           <g fill="none" stroke="var(--green)" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M28 190H585" stroke-width="1.4" opacity=".3"/>
+            <path d="M28 270H585" stroke-width="1.4" opacity=".3"/>
             <circle cx="112" cy="12" r="18" stroke-width="1.5" opacity=".42"/>
             <circle cx="112" cy="12" r="29" stroke-width="1.5" opacity=".3"/>
             <circle cx="112" cy="12" r="40" stroke-width="1.5" opacity=".2"/>
@@ -261,12 +261,12 @@
             </g>
             <g transform="translate(60 0)">
               <!-- корпус и верхняя ручка -->
-              <rect x="170" y="72" width="370" height="120" rx="12" stroke-width="2.6"/>
+              <rect x="170" y="72" width="370" height="195" rx="12" stroke-width="2.6"/>
               <path d="M280 72V59Q280 47 292 47H418Q430 47 430 59V72" stroke-width="2.2"/>
               <path d="M294 58H416" stroke-width="1.2" opacity=".45"/>
               <!-- окантовка передней панели -->
-              <rect x="184" y="86" width="244" height="92" rx="6" stroke-width="1.7"/>
-              <rect x="194" y="96" width="224" height="72" rx="3" stroke-width="1" opacity=".42"/>
+              <rect x="184" y="86" width="244" height="167" rx="6" stroke-width="1.7"/>
+              <rect x="194" y="96" width="224" height="147" rx="3" stroke-width="1" opacity=".42"/>
               <!-- шкала настройки -->
               <path d="M205 108H405" stroke-width="1.2"/>
               <path d="M211 104V112M229 106V112M247 104V112M265 106V112M283 104V112M301 106V112M319 104V112M337 106V112M355 104V112M373 106V112M391 104V112" stroke-width="1"/>
@@ -279,8 +279,8 @@
               <circle cx="540" cy="103" r="2" fill="var(--orange)" stroke="var(--orange)"/>
               <circle cx="540" cy="158" r="8" stroke-width="1.6"/>
               <circle cx="540" cy="158" r="2" fill="var(--green)" stroke="none"/>
-              <path d="M170 181H540" stroke-width="1" opacity=".35"/>
-              <path d="M184 192V198M526 192V198" stroke-width="2"/>
+              <path d="M170 256H540" stroke-width="1" opacity=".35"/>
+              <path d="M184 267V273M526 267V273" stroke-width="2"/>
             </g>
           </g>
           <g transform="translate(60 0)" fill="var(--green)" font-family="'DM Mono',monospace" text-anchor="middle">
