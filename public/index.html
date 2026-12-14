@@ -23,7 +23,7 @@
     [data-theme="dark"] body{color-scheme:dark}
     [data-theme="dark"] header{background:#082744}
     [data-theme="dark"] .brand{background:#fff}
-    [data-theme="dark"] .hero:before{filter:invert(1);opacity:.48}
+    [data-theme="dark"] .hero:before{filter:none;opacity:1}
     [data-theme="dark"] .hero-copy{color:#c1d3e2}
     [data-theme="dark"] h1,[data-theme="dark"] h1 em,[data-theme="dark"] .emg-mark .emg-blue,[data-theme="dark"] .emg-mark .emg-red{color:#fff}
     [data-theme="dark"] .card{background:#0d3151;border-color:#245578}
@@ -49,7 +49,7 @@
     .brand-logo{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
     .edition{font:11px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
     .hero{position:relative;isolation:isolate;overflow:hidden;min-height:292px;padding:42px 0 38px;border-bottom:1px solid var(--line)}
-    .hero:before{content:"";position:absolute;z-index:-1;inset:0;background-image:url('/%D0%9D%D0%BE%D0%B2%D0%BE%D1%81%D1%82%D0%BD%D0%BE%D0%B9%20%D0%B1%D0%B0%D0%BD%D0%BD%D0%B5%D1%80%20%C2%AB30%20%D0%B0%D0%BF%D1%80%D0%B5%D0%BB%D1%8F%C2%BB.png');background-repeat:no-repeat;background-position:center 48%;background-size:100% auto;opacity:.78;pointer-events:none}
+    .hero:before{content:"";position:absolute;z-index:-1;inset:0;background-image:url('/%D0%9D%D0%BE%D0%B2%D0%BE%D1%81%D1%82%D0%BD%D0%BE%D0%B9%20%D0%B1%D0%B0%D0%BD%D0%BD%D0%B5%D1%80%20%C2%AB30%20%D0%B0%D0%BF%D1%80%D0%B5%D0%BB%D1%8F%C2%BB.png');background-repeat:no-repeat;background-position:center 48%;background-size:100% auto;opacity:1;pointer-events:none}
     .hero:after{content:none}
     .hero-inner{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;gap:32px;max-width:100%}
     .hero-copy-block{min-width:0}
@@ -132,8 +132,8 @@
       .theme-toggle{padding:7px 9px;font-size:10px}
       .edition{font-size:8px;letter-spacing:.08em}
       .hero{min-height:205px;padding:25px 0 24px}
-      .hero:before{background-size:auto 100%;background-position:center 58%;opacity:.55}
-      [data-theme="dark"] .hero:before{opacity:.38}
+      .hero:before{background-size:auto 100%;background-position:center 58%;opacity:1}
+      [data-theme="dark"] .hero:before{opacity:1}
       .hero-inner{max-width:100%;gap:8px}
       .hero-copy-block{flex:1}
       .eyebrow{font-size:9px;letter-spacing:.09em;margin-bottom:13px;gap:7px}
