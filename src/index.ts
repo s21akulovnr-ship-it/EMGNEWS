@@ -21,9 +21,6 @@ const RSS_BANTIKI = [
   { url: "https://www.nme.com/news/music/feed", source: "NME", cat: "Музыка" }
 ];
 
-const RSS_AFISHA = [
-  { url: "https://daily.afisha.ru/export/rss/google_newsstand/", source: "Афиша Daily", cat: "Афиша" }
-];
 
 const RSS_POLITICS = [
   { url: "http://tass.ru/rss/v2.xml", source: "ТАСС", cat: "Политика" },
@@ -232,66 +229,8 @@ export default {
       }
     }
 
-    if (url.pathname === '/api/politics-fresh-status') {
-      try {
-        const counts = await env.DB.prepare(
-          "SELECT status, COUNT(*) AS count, SUM(CASE WHEN priority_score IS NULL THEN 1 ELSE 0 END) AS unscored, MIN(published_at) AS oldest_published_at, MAX(published_at) AS newest_published_at FROM politics_fresh_queue WHERE published_at >= ? GROUP BY status ORDER BY status"
-        ).bind(new Date(Date.now() - 60 * 60 * 1000).toISOString()).all();
-        const recentErrors = await env.DB.prepare(
-          "SELECT id, source_name, raw_title, status, attempts, priority_score, last_error, published_at, updated_at FROM politics_fresh_queue WHERE last_error IS NOT NULL AND last_error <> '' AND published_at >= ? ORDER BY updated_at DESC, id DESC LIMIT 12"
-        ).bind(new Date(Date.now() - 60 * 60 * 1000).toISOString()).all();
-        const latest = await env.DB.prepare(
-          "SELECT id, source_name, raw_title, status, attempts, priority_score, priority_reason, published_at, batch_id FROM politics_fresh_queue WHERE published_at >= ? ORDER BY published_at DESC, id DESC LIMIT 12"
-        ).bind(new Date(Date.now() - 60 * 60 * 1000).toISOString()).all();
-        return new Response(JSON.stringify({
-          success: true,
-          task: "politics_fresh_queue_status_read_only",
-          read_only: true,
-          window_minutes: 60,
-          counts: counts.results || [],
-          recent_errors: recentErrors.results || [],
-          latest_queue_items: latest.results || []
-        }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-      } catch (e: any) {
-        return new Response(JSON.stringify({
-          success: false,
-          read_only: true,
-          error: String(e.message || e),
-          hint: "Сначала запустите /api/collect, чтобы создать свежую очередь."
-        }), { status: 500, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-      }
-    }
-
-    if (url.pathname === '/api/politics-status') {
-      try {
-        // Только чтение: endpoint не запускает сбор и не меняет очередь.
-        const counts = await env.DB.prepare(
-          "SELECT status, COUNT(*) AS count, SUM(CASE WHEN priority_score IS NULL THEN 1 ELSE 0 END) AS unscored FROM politics_queue GROUP BY status ORDER BY status"
-        ).all();
-        const recentErrors = await env.DB.prepare(
-          "SELECT id, source_name, raw_title, status, attempts, priority_score, last_error, updated_at FROM politics_queue WHERE last_error IS NOT NULL AND last_error <> '' ORDER BY updated_at DESC, id DESC LIMIT 10"
-        ).all();
-        const latest = await env.DB.prepare(
-          "SELECT id, source_name, raw_title, status, attempts, priority_score, updated_at FROM politics_queue ORDER BY updated_at DESC, id DESC LIMIT 5"
-        ).all();
-        return new Response(JSON.stringify({
-          success: true,
-          task: "politics_queue_status_read_only",
-          read_only: true,
-          counts: counts.results || [],
-          recent_errors: recentErrors.results || [],
-          latest_queue_items: latest.results || []
-        }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-      } catch (e: any) {
-        return new Response(JSON.stringify({
-          success: false,
-          read_only: true,
-          error: String(e.message || e),
-          hint: "Если таблица politics_queue ещё не создана, политический сборщик ещё не дошёл до её инициализации."
-        }), { status: 500, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-      }
-    }
-
+    
+    
     if (url.pathname === '/api/test-ai') {
       try {
         const apiKey = env.DEEPSEEK_API_KEY;
@@ -317,51 +256,9 @@ export default {
       }
     }
 
-    if (url.pathname === '/api/afisha-preview') {
-      try {
-        const testWeekend = url.searchParams.get("weekend") || undefined;
-        const result = await previewAfishaPages(testWeekend);
-        return new Response(JSON.stringify({ success: true, task: "afisha_read_only_preview", writes: 0, result }), {
-          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
-        });
-      } catch (e: any) {
-        return new Response(JSON.stringify({ success: false, error: String(e?.message || e) }), {
-          status: 500, headers: { "Content-Type": "application/json; charset=utf-8" }
-        });
-      }
-    }
-
-    if (url.pathname === '/api/afisha-city-demo-publish') {
-      try {
-        const result = await publishTheCityAfishaPreview(env);
-        return new Response(JSON.stringify({ success: true, task: "afisha_city_demo_publish", result }), {
-          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
-        });
-      } catch (e: any) {
-        return new Response(JSON.stringify({ success: false, error: String(e?.message || e) }), {
-          status: 500, headers: { "Content-Type": "application/json; charset=utf-8" }
-        });
-      }
-    }
-
-    if (url.pathname === '/api/collect-afisha') {
-      try {
-        if (AFISHA_COLLECTION_PAUSED) {
-          return new Response(JSON.stringify({ success: false, error: "Afisha collection is paused" }), {
-            status: 503, headers: { "Content-Type": "application/json" }
-          });
-        }
-        const results = await processAfishaPages(env);
-        return new Response(JSON.stringify({ success: true, task: "afisha_only", results }), {
-          headers: { "Content-Type": "application/json" }
-        });
-      } catch (e: any) {
-        return new Response(JSON.stringify({ error: e.message }), {
-          status: 500, headers: { "Content-Type": "application/json" }
-        });
-      }
-    }
-
+    
+    
+    
     if (url.pathname === '/api/debug-knife') {
       try {
         const feedResponse = await fetch("https://knife.media/feed/", {
@@ -407,12 +304,7 @@ export default {
       }
     }
 
-    if (url.pathname === '/api/collect-rbc') {
-      return new Response(JSON.stringify({ success: false, error: "РБК собирается общим политическим сборщиком через /api/collect" }), {
-        status: 410, headers: { "Content-Type": "application/json" }
-      });
-    }
-
+    
     if (url.pathname === '/api/collect-bantiki') {
       try {
         const results = await collectAndProcess(env, "bantiki");
@@ -426,38 +318,7 @@ export default {
       }
     }
 
-    if (url.pathname === '/api/delete-politics-news') {
-      try {
-        if (url.searchParams.get('confirm') !== 'DELETE-POLITICS-NEWS') {
-          return new Response(JSON.stringify({ success: false, error: "Добавьте confirm=DELETE-POLITICS-NEWS" }), {
-            status: 400, headers: { "Content-Type": "application/json" }
-          });
-        }
-        const sourceUrls = url.searchParams.getAll('url').filter(Boolean);
-        if (sourceUrls.length === 0 || sourceUrls.length > 10) {
-          return new Response(JSON.stringify({ success: false, error: "Передайте от 1 до 10 точных URL через параметр url" }), {
-            status: 400, headers: { "Content-Type": "application/json" }
-          });
-        }
-        const statements = sourceUrls.map(sourceUrl =>
-          env.DB.prepare("DELETE FROM news WHERE section = 'politics' AND source_url = ?").bind(sourceUrl)
-        );
-        const results = await env.DB.batch(statements);
-        const deleted = results.reduce((sum, result) => sum + Number(result.meta?.changes || 0), 0);
-        return new Response(JSON.stringify({
-          success: true,
-          task: "delete_selected_politics_news",
-          requested: sourceUrls.length,
-          deleted,
-          urls: sourceUrls
-        }), { headers: { "Content-Type": "application/json" } });
-      } catch (e: any) {
-        return new Response(JSON.stringify({ success: false, error: e.message }), {
-          status: 500, headers: { "Content-Type": "application/json" }
-        });
-      }
-    }
-
+    
     if (url.pathname === '/api/delete-bantiki-article') {
       try {
         if (url.searchParams.get('confirm') !== 'DELETE-BANTIKI-ARTICLE') {
@@ -584,7 +445,6 @@ export default {
         ]) { try { await env.DB.prepare(sql).run(); } catch (_) {} }
         const resetAt = new Date().toISOString();
         const deletedNews = await env.DB.prepare("DELETE FROM news").run();
-        const deletedPoliticsQueue = await env.DB.prepare("DELETE FROM politics_queue").run();
         await env.DB.prepare("DELETE FROM collection_state").run();
         await env.DB.prepare("INSERT INTO collection_state (key,value,updated_at) VALUES ('politics_reset_at',?,CURRENT_TIMESTAMP)").bind(resetAt).run();
         return new Response(JSON.stringify({
@@ -594,7 +454,6 @@ export default {
           deleted_politics_queue: Number(deletedPoliticsQueue.meta?.changes || 0),
           collection_state_cleared: true,
           bantiki_feed_index_reset_to: 0,
-          politics_feed_index_reset_to: 0,
           reset_at: resetAt,
           site_and_schema_preserved: true,
           rss_sources_preserved: true
@@ -606,160 +465,9 @@ export default {
       }
     }
 
-    if (url.pathname === '/api/reset-politics-queue') {
-      try {
-        await ensureSchema(env);
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, source_url TEXT NOT NULL UNIQUE, source_name TEXT NOT NULL, raw_title TEXT NOT NULL, raw_content TEXT DEFAULT '', published_at TEXT, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-        const resetAt = new Date().toISOString();
-        const deleted = await env.DB.prepare("DELETE FROM politics_queue").run();
-        await env.DB.prepare("INSERT INTO collection_state (key,value,updated_at) VALUES ('politics_reset_at',?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(resetAt).run();
-        return new Response(JSON.stringify({ success: true, task: "politics_queue_reset", deleted: Number(deleted.meta?.changes || 0), reset_at: resetAt, published_news_preserved: true, primary_window_hours: 1, maximum_window_hours: 3 }), { headers: { "Content-Type": "application/json" } });
-      } catch (e: any) {
-        return new Response(JSON.stringify({ success: false, error: e.message }), { status: 500, headers: { "Content-Type": "application/json" } });
-      }
-    }
-
-    if (url.pathname === '/api/review-published-politics') {
-      try {
-        await ensureSchema(env);
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_revision_preview (news_id INTEGER PRIMARY KEY, source_url TEXT NOT NULL, original_title TEXT NOT NULL, original_content TEXT NOT NULL, new_title TEXT NOT NULL, new_content TEXT NOT NULL, source_text TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS politics_revision_job (id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL, status TEXT NOT NULL, cursor INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-        if (url.searchParams.get("status") === "1") {
-          const job = await env.DB.prepare("SELECT mode,status,cursor,updated_at FROM politics_revision_job WHERE id=1").first();
-          const staged = await env.DB.prepare("SELECT COUNT(*) AS total FROM politics_revision_preview").first() as any;
-          return new Response(JSON.stringify({ success: true, task: "review_published_politics_status", job: job || null, staged_ready: Number(staged?.total || 0) }), { headers: { "Content-Type": "application/json" } });
-        }
-        const afterId = Math.max(0, Number.parseInt(url.searchParams.get("after_id") || "0", 10) || 0);
-        const runAll = url.searchParams.get("all") === "1";
-        // Один Worker-вызов обрабатывает максимум три записи; all=1 автоматически
-        // запускает следующие небольшие партии в фоне, не превышая лимит одного вызова.
-        const limit = runAll ? 3 : Math.min(3, Math.max(1, Number.parseInt(url.searchParams.get("limit") || "3", 10) || 3));
-        const apply = url.searchParams.get("apply") === "1";
-        if (runAll && afterId === 0 && !apply) {
-          await env.DB.prepare("INSERT INTO politics_revision_job (id,mode,status,cursor,updated_at) VALUES (1,'preview','running',0,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET mode='preview',status='running',cursor=0,updated_at=CURRENT_TIMESTAMP").run();
-        }
-        if (runAll && afterId === 0 && apply) {
-          const job = await env.DB.prepare("SELECT mode,status FROM politics_revision_job WHERE id=1").first() as any;
-          if (!job || job.mode !== "preview" || job.status !== "completed") {
-            return new Response(JSON.stringify({ success: false, error: "Сначала дождитесь завершения полного предварительного просмотра. Статус: /api/review-published-politics?status=1" }), { status: 409, headers: { "Content-Type": "application/json" } });
-          }
-          await env.DB.prepare("UPDATE politics_revision_job SET mode='apply',status='running',cursor=0,updated_at=CURRENT_TIMESTAMP WHERE id=1").run();
-        }
-        if (apply && url.searchParams.get("confirm") !== "REVIEW-PUBLISHED-POLITICS") {
-          return new Response(JSON.stringify({
-            success: false,
-            error: "Для записи исправлений добавьте confirm=REVIEW-PUBLISHED-POLITICS. Сначала выполните предварительный просмотр без apply=1."
-          }), { status: 400, headers: { "Content-Type": "application/json" } });
-        }
-        if (!apply && !env.DEEPSEEK_API_KEY) throw new Error("Не задан DEEPSEEK_API_KEY");
-        const rowsResult = await env.DB.prepare(
-          "SELECT id,title,content,raw_title,source_url,source_name,category,published_at FROM news WHERE section='politics' AND processed=1 AND COALESCE(editorial_status,'published')='published' AND COALESCE(duplicate_of,0)=0 AND id>? ORDER BY id ASC LIMIT ?"
-        ).bind(afterId, limit).all();
-        const rows: any[] = rowsResult.results || [];
-        const results: any[] = [];
-        let updated = 0;
-        let approved = 0;
-        let needsReview = 0;
-        let lastProcessedId = afterId;
-
-        for (const row of rows) {
-          lastProcessedId = Number(row.id);
-          const oldTitle = String(row.title || "");
-          const oldContent = String(row.content || "");
-          try {
-            if (apply) {
-              const staged = await env.DB.prepare(
-                "SELECT source_url,original_title,original_content,new_title,new_content,source_text,created_at FROM politics_revision_preview WHERE news_id=?"
-              ).bind(row.id).first() as any;
-              const stagedAt = staged?.created_at ? new Date(String(staged.created_at).replace(" ", "T") + "Z").getTime() : 0;
-              const freshEnough = stagedAt > 0 && Date.now() - stagedAt <= 24 * 60 * 60 * 1000;
-              if (!staged || String(staged.source_url) !== String(row.source_url) || String(staged.original_title) !== oldTitle || String(staged.original_content) !== oldContent || !freshEnough) {
-                needsReview++;
-                results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "preview_missing_or_stale", error: "Нет актуального предварительно проверенного варианта для этой версии публикации. Сначала выполните preview." });
-                continue;
-              }
-              const updateResult = await env.DB.prepare(
-                "UPDATE news SET title=?,content=?,raw_content=?,last_reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND section='politics' AND processed=1 AND title=? AND content=?"
-              ).bind(staged.new_title, staged.new_content, staged.source_text, row.id, oldTitle, oldContent).run();
-              if (!Number(updateResult.meta?.changes || 0)) {
-                needsReview++;
-                results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "concurrent_change", error: "Публикация изменилась после предварительной проверки; автоматическое обновление отменено." });
-                continue;
-              }
-              await env.DB.prepare("DELETE FROM politics_revision_preview WHERE news_id=?").bind(row.id).run();
-              updated++;
-              results.push({ id: row.id, source: row.source_name, status: "updated", old_title: oldTitle, new_title: staged.new_title, old_content: oldContent, new_content: staged.new_content });
-              continue;
-            }
-
-            const sourceTitle = String(row.raw_title || row.title || "");
-            const sourceText = await fetchFullArticleText(String(row.source_url || ""));
-            if (!isSubstantiveSourceText(sourceTitle, sourceText)) {
-              needsReview++;
-              await env.DB.prepare("DELETE FROM politics_revision_preview WHERE news_id=?").bind(row.id).run();
-              results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "source_unavailable", error: "Не удалось получить полный содержательный текст оригинальной статьи; публикация оставлена без изменений." });
-              continue;
-            }
-            const ai = await rewriteWithAI(sourceTitle, sourceText, env.DEEPSEEK_API_KEY, "news");
-            if (!ai.success) {
-              needsReview++;
-              await env.DB.prepare("DELETE FROM politics_revision_preview WHERE news_id=?").bind(row.id).run();
-              results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "verification_error", error: ai.error || "Ошибка редакторской обработки; публикация оставлена без изменений." });
-              continue;
-            }
-            if (!ai.publish || ai.section !== "politics") {
-              needsReview++;
-              await env.DB.prepare("DELETE FROM politics_revision_preview WHERE news_id=?").bind(row.id).run();
-              results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "not_approved", error: "После проверки материал не получил разрешение на публикацию в разделе «Политика»; прежняя версия сохранена." });
-              continue;
-            }
-            approved++;
-            await env.DB.prepare(
-              "INSERT INTO politics_revision_preview (news_id,source_url,original_title,original_content,new_title,new_content,source_text,created_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(news_id) DO UPDATE SET source_url=excluded.source_url,original_title=excluded.original_title,original_content=excluded.original_content,new_title=excluded.new_title,new_content=excluded.new_content,source_text=excluded.source_text,created_at=CURRENT_TIMESTAMP"
-            ).bind(row.id, row.source_url, oldTitle, oldContent, ai.title, ai.text, sourceText).run();
-            results.push({ id: row.id, source: row.source_name, status: "ready_to_update", old_title: oldTitle, new_title: ai.title, old_content: oldContent, new_content: ai.text });
-          } catch (e: any) {
-            needsReview++;
-            results.push({ id: row.id, source: row.source_name, old_title: oldTitle, status: "error", error: String(e?.message || e).slice(0, 700) + " Публикация оставлена без изменений." });
-          }
-        }
-
-        const finished = rows.length < limit;
-        if (runAll) {
-          await env.DB.prepare("UPDATE politics_revision_job SET cursor=?,status=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(lastProcessedId, finished ? "completed" : "running").run();
-        }
-        let nextBatchScheduled = false;
-        if (runAll && !finished) {
-          const nextUrl = new URL(request.url);
-          nextUrl.searchParams.set("after_id", String(lastProcessedId));
-          ctx.waitUntil(fetch(nextUrl.toString()).catch(() => undefined));
-          nextBatchScheduled = true;
-        }
-        return new Response(JSON.stringify({
-          success: true,
-          task: "review_published_politics",
-          mode: apply ? "applied_staged_preview" : (runAll ? "preview_all_background" : "preview_and_stage"),
-          batch_limit: limit,
-          after_id: afterId,
-          next_after_id: rows.length ? lastProcessedId : null,
-          finished,
-          next_batch_scheduled: nextBatchScheduled,
-          selected: rows.length,
-          approved,
-          updated,
-          needs_manual_review: needsReview,
-          results
-        }), { headers: { "Content-Type": "application/json" } });
-      } catch (e: any) {
-        return new Response(JSON.stringify({ success: false, error: e.message }), { status: 500, headers: { "Content-Type": "application/json" } });
-      }
-    }
-
-    const politicsStageRoutes: Record<string, () => Promise<any>> = {
-      "/api/collect": () => collectAllPoliticsSources(env),
-      "/api/score-politics": () => scorePoliticsBatch(env),
-      "/api/publish-politics": () => publishPoliticsBatch(env)
-    };
+    
+    
+    ;
     if (politicsStageRoutes[url.pathname]) {
       try {
         const result = await politicsStageRoutes[url.pathname]();
@@ -901,141 +609,27 @@ async function verifyPoliticalCopy(title: string, content: string, sourceText: s
   return { publish: true, title: finalTitle, content: finalContent };
 }
 
-async function rewriteWithAI(title: string, sourceText: string, apiKey: string, mode: "news" | "afisha" = "news"): Promise<{ success: boolean, title: string, text: string, category: string, section: string, publish: boolean, editorial_reason?: string, interest_score: number, interest_breakdown: Record<string, number>, error?: string }> {
-  const prompt = mode === "afisha" ? `Ты — редактор городской афиши Москвы и Московской области.\nРаботай ИСКЛЮЧИТЕЛЬНО с текстом источника ниже. Не используй внешние знания, догадки и типичные сведения. Не придумывай даты, время, адреса, цены, имена, программу или организаторов.\nВ ленту допускаются ТОЛЬКО мероприятия, которые прямо проходят в Москве или Московской области. Для конкретного мероприятия место проведения должно быть явно указано в исходнике как Москва либо конкретный населённый пункт Московской области. Одного упоминания Москвы в статье недостаточно. Если город проведения неясен, мероприятие находится в другом регионе или географию нельзя подтвердить по тексту — верни publish=false.\nИз исходного материала подготовь ОДИН самостоятельный новостной сюжет об одном конкретном мероприятии. Если источник описывает подборку, выбери одно конкретное событие, о котором в тексте больше всего фактов; не объединяй разные события в одну новость.\nОформи каждое событие как заметку для раздела «Бантики»: отдельный выразительный заголовок и один цельный абзац примерно на 40–80 слов (не более 80 слов). Карточка должна быть сопоставима по объёму и содержательности с обычной карточкой «Бантиков», а не состоять из одной короткой обрезанной фразы. Передай, что это за место или событие, где оно проходит и чем примечательно — только если эти сведения есть в исходнике. Не добавляй рекламных оценок, общих фраз и выдуманных подробностей. Не обрывай предложения механически. Даты, время, место и цену укажи только при наличии в источнике.\nЕсли невозможно составить содержательную новость об одном конкретном мероприятии в Москве или Московской области, верни publish=false.\nВерни ТОЛЬКО JSON: {"title":"заголовок","content":"текст новости","category":"Культура","section":"afisha","publish":true или false}.\nЗаголовок источника:\n${title}\nПолный текст источника:\n${sourceText}` : `Ты — строгий редактор новостного издания.
-РАБОТАЙ ТОЛЬКО С ТЕКСТОМ ИСХОДНОЙ НОВОСТИ НИЖЕ. Заголовок источника дан только для ориентации и НЕ является доказательством фактов. Тело статьи является единственным источником фактов; каждое утверждение пересказа должно подтверждаться именно им.
-Запрещено использовать внешние знания, память, догадки, типичные детали, фоновые сведения и выводы, которых прямо нет в исходном тексте.
-Не добавляй имена, должности, даты, цифры, причины, последствия, оценки, прогнозы или реакции, отсутствующие в исходнике.
-Переведи иностранный текст на естественный русский, сохраняя точный смысл и степень достоверности. Все заявления и обвинения обязательно оставляй с атрибуцией.
-Подготовь ясный, содержательный новостной пересказ. Не сокращай материал до пары общих предложений: сохрани конкретные факты, обстоятельства, цифры, имена и позиции сторон, если они есть в источнике. Объём зависит от полноты исходника; не добавляй факты ради длины.
-КРИТЕРИЙ ПУБЛИКАЦИИ ПОЛИТИЧЕСКИХ НОВОСТЕЙ: если исходный текст сообщает хотя бы об одном конкретном политическом событии, официальном заявлении, решении, инициативе, встрече, переговорах, голосовании, назначении, отставке, действиях государственного органа или позиции политического участника — это достаточное основание для publish=true. Не требуй исключительной важности, масштабных последствий, нескольких источников, реакции оппонентов или большого количества подробностей. Обычные, но конкретные политические новости тоже публикуются. Не отклоняй материал только потому, что событие касается одной страны, заявление выглядит рутинным или исходник короткий. Коротко и точно перескажи имеющиеся факты. publish=false ставь только если в теле нет конкретного проверяемого события или заявления, текст представляет собой рекламу, анонс без факта, мнение без новостного события, бессодержательную заметку либо факты невозможно понять даже после краткого пересказа. Не путай отсутствие дополнительных подробностей с отсутствием самого события.
-Выбери category строго из списка: Политика, Экономика, Общество, Международное, Культура, Наука, Технологии, Космос, Удивительное, Спорт, Происшествия, Авто, Туризм, Здоровье.
-СНАЧАЛА определи редакционную пригодность и раздел. Это два разных решения.
-section="politics" — если главная тема: политика, государственное управление, действия российских государственных органов, официальные заявления российских политиков/чиновников, внутренняя политика России, а также политические события других стран, если в новости прямо упоминается Россия или российская сторона.\nsection="international" — если главная тема: политика, государственное управление, дипломатия, выборы, санкции или международные отношения других стран, но в заголовке и теле новости нет упоминаний России, российских властей или российских представителей. Такие материалы публикуй в «Международном», а не в «Политике».
-section="bantiki" — ТОЛЬКО если это достоверная необычная, удивительная, забавная или познавательная история, вызывающая эффект «Ничего себе!». Подходят: научные открытия и достоверные археологические загадки; необычные явления природы и истории животных; культура и история с неожиданным сюжетом; технологии и изобретения; необычные человеческие истории; забавные случаи, ошибки и совпадения; необычные инициативы жителей, самоорганизация и социальные проекты; нестандартные городские инициативы, если сама история действительно необычна.
-Также в «Бантиках» есть отдельная категория «Музыка». В неё можно публиковать качественные мировые новости о европейских и американских исполнителях любого возраста и поколения: подтверждённые анонсы и выходы альбомов и синглов, крупные мировые туры и необычные концертные проекты, музыкальные коллаборации, фестивали, значимые награды, рекорды и другие действительно интересные события карьеры. Это должны быть новости о творчестве и музыкальной индустрии, а не жёлтая пресса. Не публикуй слухи, сплетни, неподтверждённые сообщения, подробности личной жизни, отношений, семейных конфликтов, внешности, обычные скандалы и кликбейт. Возраст артиста не является критерием отбора. Для подходящих материалов выбирай category="Музыка" и section="bantiki".
-Материалы, которые не относятся к политике, международной политике или «Бантикам», не публикуй: верни section="review" и publish=false. Не отправляй обычную экономическую, бытовую, спортивную или криминальную хронику в политические разделы только из-за упоминания чиновника или страны.
-section="review" и publish=false — если исходника недостаточно, факты нельзя надёжно изложить или материал вообще не является пригодной новостью. Не отправляй такую запись в публичные разделы.
-СТРОГИЙ ЗАПРЕТ ДЛЯ «БАНТИКОВ»: не публикуй материалы о болезнях, заболеваниях, медицинских диагнозах, симптомах, лечении, лекарствах, пациентах, больницах, бесплодии, фертильности, онкологии, раке, опухолях, эпидемиях, инфекциях, психических расстройствах, а также о смерти, гибели, убийствах, жертвах, ранениях, травмах и любых трагических или печальных событиях. Запрет действует даже тогда, когда материал оформлен как научное открытие, исследование или позитивный прогресс медицины. Не пытайся смягчить такую тему пересказом: верни publish=false, section="review", interest_score=0. Если в материале одновременно есть интересное открытие и запрещённая медицинская/трагическая тема, отклоняй материал целиком.\nОБЯЗАТЕЛЬНО НЕ ПУБЛИКОВАТЬ в «Бантиках»: обычную новостную хронику; сообщения о ранениях, гибели, атаках БПЛА, обстрелах и военных инцидентах; бытовые происшествия; обычную криминальную хронику; трагедии; рутинные финансовые, биржевые и корпоративные новости; обычные заявления, отчёты и административную рутину; обычные спортивные результаты; погоду и болезни; сплетни и обычные скандалы знаменитостей.
-Строго запрещены мистика, паранормальные явления, НЛО без подтверждений, псевдонаука и конспирология. Допустимы только подтверждённые научные загадки и археологические тайны.
-Необычная инициатива мэра или чиновника может быть «Бантиками» только тогда, когда в центре материала — необычная общественная история, а не политическое заявление или административная рутина.
-Если не уверен, подходит ли материал для «Бантиков», выбирай section="review" и publish=false.
-Никаких фраз от имени редакции, анонсов следующих выпусков, экспертных комментариев или заключений.
-Для политических новостей строго запрещено добавлять редакционные выводы о недостатке информации. Не пиши фразы вроде «других подробностей в исходном тексте не приводится», «в сообщении не уточняется», «неизвестно» и не перечисляй отсутствующие в источнике сведения (имена, даты, контекст, реакции и т. п.). Если какого-либо факта нет в теле исходной новости, просто не упоминай его. Не делай самостоятельных выводов, предположений или обобщений сверх прямо изложенных фактов. Каждый факт пересказа должен подтверждаться текстом источника. ОБЯЗАТЕЛЬНЫЙ СТИЛЬ ДЛЯ «ПОЛИТИКИ»: пиши полноценный, содержательный информационный пересказ одним связным абзацем. ЦЕЛЕВОЙ ОБЪЁМ — 70–90 слов в поле content. Если исходный материал содержит достаточно фактов, обязательно используй этот объём: раскрывай, что произошло, кто участвовал, какие решения, цифры, условия, последствия или позиции сторон указаны в источнике. Не ограничивайся двумя-тремя короткими предложениями и не своди новость к общей формулировке. Не выбрасывай существенные подробности ради краткости. Если исходник короткий или фактов объективно недостаточно для 70 слов, пиши столько, сколько необходимо для точной передачи сути, не выдумывая и не повторяясь. При необходимости указывай источник информации в естественной форме («сообщает РИА Новости», «заявили в министерстве» и т. п.), не приписывай источнику сведения, которых он не сообщал. Заголовок в лимит не входит. ЖЁСТКИЙ МАКСИМУМ — 100 слов в поле content.
-ОБЯЗАТЕЛЬНОЕ ОГРАНИЧЕНИЕ ДЛЯ «БАНТИКОВ»: если section="bantiki", поле content должно содержать НЕ БОЛЕЕ 80 слов. Заголовок не входит в лимит. Самостоятельно выбери самые важные факты и напиши короткий цельный пересказ; не обрывай текст механически. Сохраняй факты, имена, цифры, смысл и атрибуцию. Второстепенные подробности опускай. Это ограничение длины, а не причина отклонять новость.
-Если section="bantiki", дополнительно оцени ИНТЕРЕСНОСТЬ материала по шкале 0–100: необычность и оригинальность — 0–25; интерес широкой аудитории — 0–20; значимость открытия/события — 0–20; эффект удивления и любопытства — 0–15; новизна информации — 0–10; качество и полнота исходного материала — 0–10. Сумма interest_score должна точно равняться сумме шести чисел в interest_breakdown. Оценивай фактическое содержание, а не громкость заголовка и не известность источника. Если материал не заслуживает раздела "bantiki", укажи другой section и interest_score=0.
-Для разделов кроме "bantiki" укажи interest_score=0 и все значения interest_breakdown=0.
-Если publish=false, обязательно укажи короткую конкретную причину в editorial_reason. Если publish=true, editorial_reason оставь пустой строкой.
-Верни ТОЛЬКО корректный JSON без Markdown и пояснений:
-{"title":"русский заголовок","content":"новостной текст","category":"одна категория из списка","section":"politics, international, bantiki или review","publish":true или false,"editorial_reason":"причина отказа или пустая строка","interest_score":0,"interest_breakdown":{"originality":0,"audience_interest":0,"significance":0,"surprise":0,"novelty":0,"source_quality":0}}
-Заголовок источника:
-${title}
-Полный текст источника:
-${sourceText}`;
-
+async function rewriteWithAI(title: string, sourceText: string, apiKey: string): Promise<{ success: boolean, title: string, text: string, category: string, section: string, publish: boolean, editorial_reason?: string, interest_score: number, interest_breakdown: Record<string, number>, error?: string }> {
   try {
-    const response = await fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: 'deepseek-flash',
-        thinking: { type: 'disabled' },
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.1,
-        max_tokens: 750
-      })
-    });
-    if (!response.ok) {
-      const errorText = await response.text();
-      return { success: false, title, text: "", category: "", section: "", publish: false, interest_score: 0, interest_breakdown: {}, error: `HTTP ${response.status}: ${errorText}` };
-    }
-    const data: any = await response.json();
-    let output = String(data.choices?.[0]?.message?.content || "").trim();
-    output = output.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
-    let parsed = JSON.parse(output);
-    const countWords = (value: string) => (value.match(/[\p{L}\p{N}]+/gu) || []).length;
-    if (parsed.section === "bantiki" && countWords(String(parsed.content || "")) > 80) {
-      for (let attempt = 0; attempt < 2 && countWords(String(parsed.content || "")) > 80; attempt++) {
-        const retryResponse = await fetch('https://api.deepseek.com/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-          body: JSON.stringify({
-            model: 'deepseek-flash',
-            thinking: { type: 'disabled' },
-            messages: [{ role: 'user', content: prompt + "\n\nПОВТОРНАЯ РЕДАКТОРСКАЯ ПРАВКА: предыдущий вариант превышает лимит 80 слов. Перепиши поле content заново, сократи до 80 слов или меньше, сохранив главные факты и смысл. Не отказывайся от новости и не меняй оценку интересности без причины. Верни полный JSON в том же формате." }],
-            temperature: 0.1,
-            max_tokens: 750
-          })
-        });
-        if (!retryResponse.ok) throw new Error(`Не удалось повторно сократить новость: HTTP ${retryResponse.status}`);
-        const retryData: any = await retryResponse.json();
-        let retryOutput = String(retryData.choices?.[0]?.message?.content || "").trim();
-        retryOutput = retryOutput.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
-        parsed = JSON.parse(retryOutput);
-      }
-    }
-    if (parsed.section === "bantiki" && countWords(String(parsed.content || "")) > 80) {
-      throw new Error("AI не смог сократить пересказ до 80 слов после двух повторных попыток");
-    }
-    if (parsed.section === "politics" && (countWords(String(parsed.content || "")) > 100 || (sourceText.length >= 1400 && countWords(String(parsed.content || "")) < 65))) {
-      for (let attempt = 0; attempt < 2 && (countWords(String(parsed.content || "")) > 100 || (sourceText.length >= 1400 && countWords(String(parsed.content || "")) < 65)); attempt++) {
-        const retryResponse = await fetch('https://api.deepseek.com/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-          body: JSON.stringify({
-            model: 'deepseek-flash',
-            thinking: { type: 'disabled' },
-            messages: [{ role: 'user', content: prompt + (countWords(String(parsed.content || "")) > 100 ? "\\n\\nПОВТОРНАЯ РЕДАКТОРСКАЯ ПРАВКА: пересказ превышает жёсткий максимум 100 слов. Перепиши его в диапазоне 70–90 слов, если фактов источника достаточно; сохрани важные обстоятельства, подробности, цифры, имена и атрибуцию. Не добавляй неподтверждённые сведения. Если фактов недостаточно, используй меньший объём. Заголовок не входит в лимит. Верни полный JSON." : "\\n\\nПОВТОРНАЯ РЕДАКТОРСКАЯ ПРАВКА: исходный материал достаточно подробный, но твой пересказ слишком короткий (" + countWords(String(parsed.content || "")) + " слов). Перепиши поле content более полно — целевой объём 70–90 слов. Верни основные обстоятельства, имена, цифры, детали решения и позиции сторон, которые прямо содержатся в исходнике. Не добавляй ничего от себя, не используй воду и повторы. Заголовок не входит в лимит. Верни полный JSON.") }],
-            temperature: 0.1,
-            max_tokens: 750
-          })
-        });
-        if (!retryResponse.ok) throw new Error(`Не удалось повторно сократить политическую новость: HTTP ${retryResponse.status}`);
-        const retryData: any = await retryResponse.json();
-        let retryOutput = String(retryData.choices?.[0]?.message?.content || "").trim();
-        retryOutput = retryOutput.replace(/^\\`\\`\\`(?:json)?\\s*/i, "").replace(/\\s*\\`\\`\\`$/, "");
-        parsed = JSON.parse(retryOutput);
-      }
-    }
-    if (parsed.section === "politics" && countWords(String(parsed.content || "")) > 100) {
-      throw new Error("AI не смог сократить политический пересказ до 100 слов после двух повторных попыток");
-    }
-    const categories = ["Политика","Экономика","Общество","Международное","Культура","Наука","Технологии","Космос","Удивительное","Спорт","Происшествия","Авто","Туризм","Здоровье"];
-    if (!categories.includes(String(parsed.category))) throw new Error("AI вернул категорию вне разрешённого списка");
-    if (parsed.section !== "politics" && parsed.section !== "international" && parsed.section !== "bantiki" && parsed.section !== "afisha" && parsed.section !== "review") throw new Error("AI вернул неизвестный раздел");
-    if (typeof parsed.publish !== "boolean") throw new Error("AI не указал publish true/false");
-    const category = String(parsed.category);
-    const section = parsed.section;
-    const resultTitle = String(parsed.title || "").trim();
-    const resultText = String(parsed.content || "").trim();
-    if (!resultTitle || !resultText) throw new Error("AI вернул пустой заголовок или текст");
-    const interestScore = Number(parsed.interest_score ?? 0);
-    const breakdown = parsed.interest_breakdown && typeof parsed.interest_breakdown === "object" ? parsed.interest_breakdown : { originality: 0, audience_interest: 0, significance: 0, surprise: 0, novelty: 0, source_quality: 0 };
-    const scoreParts = ["originality","audience_interest","significance","surprise","novelty","source_quality"];
-    const normalizedBreakdown: Record<string, number> = {};
-    for (const key of scoreParts) {
-      const value = Number((breakdown as any)[key]);
-      if (!Number.isFinite(value) || value < 0 || !Number.isInteger(value)) throw new Error("AI вернул некорректную разбивку рейтинга");
-      normalizedBreakdown[key] = value;
-    }
-    const breakdownTotal = Object.values(normalizedBreakdown).reduce((sum, value) => sum + value, 0);
-    if (!Number.isInteger(interestScore) || interestScore < 0 || interestScore > 100 || breakdownTotal !== interestScore) throw new Error("AI вернул некорректную оценку интересности");
-    if (section === "bantiki" && (normalizedBreakdown.originality > 25 || normalizedBreakdown.audience_interest > 20 || normalizedBreakdown.significance > 20 || normalizedBreakdown.surprise > 15 || normalizedBreakdown.novelty > 10 || normalizedBreakdown.source_quality > 10)) throw new Error("Оценка превышает максимум одного из критериев");
-    let finalTitle = resultTitle;
-    let finalText = resultText;
-    let finalPublish = parsed.publish === true;
-    if (section === "politics" && finalPublish) {
-      const checked = await verifyPoliticalCopy(finalTitle, finalText, sourceText, apiKey);
-      finalPublish = checked.publish;
-      if (finalPublish) {
-        finalTitle = checked.title;
-        finalText = checked.content;
-      }
-    }
-    return { success: true, title: finalTitle, text: finalText, category, section, publish: finalPublish, editorial_reason: String(parsed.editorial_reason || "").slice(0, 400), interest_score: interestScore, interest_breakdown: normalizedBreakdown };
-  } catch (e: any) {
-    return { success: false, title, text: "", category: "", section: "", publish: false, error: e.message };
-  }
+    const prompt = `Ты — редактор «Бантиков». Используй только факты исходника, не добавляй догадки. Переводи на естественный русский. Подготовь самостоятельную заметку до 80 слов.
+Публикуй только необычные, удивительные, забавные или познавательные истории: наука, космос, природа, животные, культура, история, технологии, изобретения и интересные музыкальные события. Музыкальные новости — о творчестве и индустрии европейских и американских исполнителей: релизы, альбомы, туры, коллаборации, фестивали, награды и рекорды. Не публикуй слухи, личную жизнь и обычные скандалы.
+СТРОГО НЕ ПУБЛИКУЙ новости о болезнях, медицине, диагнозах, лечении, бесплодии, раке, опухолях, инфекциях, психических расстройствах, смерти, гибели, травмах, жертвах, трагедиях и любых печальных или тяжёлых темах — даже если это научное исследование. Не публикуй политику, военные события, бытовую и криминальную хронику, рутинные финансы, обычные спортивные результаты, погоду, рекламу, мистику и псевдонауку. Если тема не подходит или источника недостаточно, верни publish=false и section="review".
+Для подходящей новости верни section="bantiki". Категория строго из списка: Наука, Космос, Удивительное, Культура, Технологии, Музыка, Природа, История.
+Оцени интересность: originality 0–25, audience_interest 0–20, significance 0–20, surprise 0–15, novelty 0–10, source_quality 0–10. Сумма равна interest_score; публиковать можно только от 55.
+Верни только JSON: {"title":"...","content":"...","category":"...","section":"bantiki или review","publish":true или false,"editorial_reason":"...","interest_score":0,"interest_breakdown":{"originality":0,"audience_interest":0,"significance":0,"surprise":0,"novelty":0,"source_quality":0}}
+Заголовок: ${title}
+Текст источника: ${sourceText}`;
+    const response=await fetch("https://api.deepseek.com/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+apiKey},body:JSON.stringify({model:"deepseek-flash",thinking:{type:"disabled"},messages:[{role:"user",content:prompt}],temperature:0.1,max_tokens:800})});
+    if(!response.ok)throw new Error("DeepSeek HTTP "+response.status);
+    const data:any=await response.json();let output=String(data.choices?.[0]?.message?.content||"").trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
+    const p:any=JSON.parse(output),cats=["Наука","Космос","Удивительное","Культура","Технологии","Музыка","Природа","История"];
+    if(!cats.includes(String(p.category))||!["bantiki","review"].includes(p.section)||typeof p.publish!=="boolean")throw new Error("Некорректный формат ответа");
+    const content=String(p.content||"").trim();if(!String(p.title||"").trim()||!content||countWords(content)>80)throw new Error("Пустой текст или превышено 80 слов");
+    const score=Number(p.interest_score||0),raw=p.interest_breakdown||{},keys=["originality","audience_interest","significance","surprise","novelty","source_quality"],breakdown:Record<string,number>={};
+    for(const k of keys){const v=Number(raw[k]||0);if(!Number.isInteger(v)||v<0)throw new Error("Некорректная оценка");breakdown[k]=v;}
+    if(!Number.isInteger(score)||score<0||score>100||Object.values(breakdown).reduce((x,y)=>x+y,0)!==score)throw new Error("Сумма оценки не совпадает");
+    return {success:true,title:String(p.title).trim(),text:content,category:String(p.category),section:String(p.section),publish:p.publish,editorial_reason:String(p.editorial_reason||"").slice(0,400),interest_score:score,interest_breakdown:breakdown};
+  }catch(e:any){return {success:false,title,text:"",category:"",section:"review",publish:false,interest_score:0,interest_breakdown:{},error:String(e?.message||e)};}
 }
 // Диагностический сбор афиши: только чтение источников, без AI и без записи в D1.
 async function previewAfishaEventBlocks(articleUrl: string) {
@@ -2339,8 +1933,7 @@ async function collectAndProcess(env: Env, target: "bantiki" | "politics" = "ban
 
   // Обслуживаем только небольшую очередь. Повторная AI-проверка уже опубликованных
   // новостей и массовый перевод старых заголовков не запускаются при каждом сборе.
-  const pending = await retryPending(env);
   const dedup = await deduplicateRecent(env);
-  messages.push({ maintenance: { pending, dedup } });
+  messages.push({ maintenance: { dedup } });
   return messages;
 }
