@@ -344,7 +344,7 @@
       const container=document.getElementById('feed-container');
       if (activeSection !== 'bantiki') {
         if (!append) {
-          const labels={politics:'Россия и мир',social:'Общество и жизнь',afisha:'Москва и область',bantiki:'Мир удивительного'};
+          const labels={politics:'Россия и мир',social:'Общество и жизнь',afisha:'События Москвы и области',bantiki:'Мир удивительного'};
           document.getElementById('section-heading').textContent=labels[activeSection] || 'Раздел';
           container.replaceChildren(el('div','section-placeholder','Раздел подготовлен. Подключение сбора и публикации материалов будет настроено позже.'));
         }
