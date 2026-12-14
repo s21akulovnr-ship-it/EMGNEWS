@@ -23,7 +23,7 @@
     [data-theme="dark"] body{color-scheme:dark}
     [data-theme="dark"] header{background:#082744}
     [data-theme="dark"] .brand{background:#fff}
-    [data-theme="dark"] .hero:after{color:#174f78;opacity:.65}
+    [data-theme="dark"] .hero:before{filter:invert(1);opacity:.48}
     [data-theme="dark"] .hero-copy{color:#c1d3e2}
     [data-theme="dark"] h1,[data-theme="dark"] h1 em,[data-theme="dark"] .emg-mark .emg-blue,[data-theme="dark"] .emg-mark .emg-red{color:#fff}
     [data-theme="dark"] .card{background:#0d3151;border-color:#245578}
@@ -48,9 +48,10 @@
     .brand{display:flex;align-items:center;text-decoration:none;min-width:0;background:#fff;padding:7px 10px;border-radius:3px}
     .brand-logo{display:block;width:178px;height:auto;max-height:74px;object-fit:contain;object-position:left center}
     .edition{font:11px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
-    .hero{position:relative;overflow:hidden;padding:62px 0 52px;border-bottom:1px solid var(--line)}
+    .hero{position:relative;isolation:isolate;overflow:hidden;min-height:292px;padding:42px 0 38px;border-bottom:1px solid var(--line)}
+    .hero:before{content:"";position:absolute;z-index:-1;inset:0;background-image:url('/%D0%9D%D0%BE%D0%B2%D0%BE%D1%81%D1%82%D0%BD%D0%BE%D0%B9%20%D0%B1%D0%B0%D0%BD%D0%BD%D0%B5%D1%80%20%C2%AB30%20%D0%B0%D0%BF%D1%80%D0%B5%D0%BB%D1%8F%C2%BB.png');background-repeat:no-repeat;background-position:center 48%;background-size:100% auto;opacity:.78;pointer-events:none}
     .hero:after{content:none}
-    .hero-inner{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:32px;max-width:100%}
+    .hero-inner{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;gap:32px;max-width:100%}
     .hero-copy-block{min-width:0}
     .eyebrow{display:flex;align-items:center;gap:10px;font:13px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--green);margin-bottom:20px}
     .eyebrow:before{content:"";width:27px;height:2px;background:#d52f32}
@@ -130,7 +131,9 @@
       .brand-logo{width:clamp(104px,31vw,132px);max-height:48px}
       .theme-toggle{padding:7px 9px;font-size:10px}
       .edition{font-size:8px;letter-spacing:.08em}
-      .hero{padding:38px 0 30px}
+      .hero{min-height:205px;padding:25px 0 24px}
+      .hero:before{background-size:auto 100%;background-position:center 58%;opacity:.55}
+      [data-theme="dark"] .hero:before{opacity:.38}
       .hero-inner{max-width:100%;gap:8px}
       .hero-copy-block{flex:1}
       .eyebrow{font-size:9px;letter-spacing:.09em;margin-bottom:13px;gap:7px}
@@ -179,17 +182,7 @@
           <div class="eyebrow">ЕВРОПЕЙСКАЯ МЕДИАГРУППА</div>
           <h1><span class="service-name">Служба информации</span></h1>
         </div>
-        <svg class="hero-art" viewBox="0 0 180 150" role="img" aria-label="Графический символ глобуса и радиосигнала">
-          <circle class="orbit" cx="91" cy="78" r="48"/>
-          <ellipse class="gridline" cx="91" cy="78" rx="22" ry="48"/>
-          <ellipse class="gridline" cx="91" cy="78" rx="48" ry="18"/>
-          <path class="gridline" d="M45 78h92M91 30v96"/>
-          <path class="orbit" d="M20 112c20 17 45 26 71 26 27 0 51-9 70-26"/>
-          <path class="signal" d="M111 25c13 4 23 14 27 27M119 10c20 6 36 22 42 42"/>
-          <circle class="accent" cx="145" cy="53" r="4"/>
-          <path class="signal" d="M26 37h22M37 26v22"/>
-          <circle class="accent" cx="37" cy="37" r="2.5"/>
-        </svg>
+
       </div>
     </section>
   </header>
