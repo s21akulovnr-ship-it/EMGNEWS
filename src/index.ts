@@ -1807,7 +1807,7 @@ async function collectAndProcess(env: Env, target: "bantiki" | "politics" = "ban
         // Сканируем до 10 заголовков, но полностью обрабатываем не более 4 новых кандидатов за запуск.
         // Это ограничивает внешние fetch/AI-запросы и сохраняет запас по subrequests.
         const MAX_CANDIDATES_PER_FEED = 10;
-        const MAX_NEW_CANDIDATES_PER_FEED = 2;
+        const MAX_NEW_CANDIDATES_PER_FEED = 5;
         const candidateItems = items.slice(0, MAX_CANDIDATES_PER_FEED).map((item) => {
           const linkMatch = item.match(/<link>(.*?)<\/link>/);
           return linkMatch ? clean(linkMatch[1]) : "";
