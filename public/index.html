@@ -370,8 +370,10 @@
       radioAudio.muted=value===0;
       radioVolume.style.background='linear-gradient(to right,var(--orange) 0%,var(--orange) '+value+'%,var(--line) '+value+'%,var(--line) 100%)';
       radioVolumeValue.textContent=value+'%';
-      radioAntennaShaft.style.strokeDashoffset=String(40*(1-value/100));
-      radioAntennaTip.style.opacity=String(Math.min(1,value/12));
+      const visibleAntennaLength=40*value/100;
+      radioAntennaShaft.style.strokeDasharray=visibleAntennaLength+' 40';
+      radioAntennaShaft.style.strokeDashoffset='0';
+      radioAntennaTip.style.opacity=String(value/100);
       try{localStorage.setItem('emg-radio-volume',String(value));}catch(_){}
     }
     try{
