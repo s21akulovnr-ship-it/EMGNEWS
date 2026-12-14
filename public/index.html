@@ -71,11 +71,11 @@
     .radio-player-status{font-size:clamp(8px,.95vw,12px);font-weight:700;letter-spacing:.025em;opacity:1;overflow:hidden;text-overflow:clip}
     .radio-player-controls{display:flex;align-items:center;gap:5px;min-width:0}
     .radio-player select{min-width:0;width:100%;height:clamp(23px,2.7vw,32px);padding:0 6px;border:1px solid var(--green);border-radius:4px;background:var(--paper);color:var(--ink);font:700 clamp(9px,1vw,12px) var(--sans);outline:none}
-    .radio-play{position:absolute;left:121%;top:45%;transform:translate(-50%,-50%);width:clamp(42px,4.2vw,54px);height:clamp(42px,4.2vw,54px);flex:0 0 clamp(42px,4.2vw,54px);display:grid;place-items:center;padding:0;border:2px solid rgba(255,255,255,.8);border-radius:50%;background:var(--orange);color:#fff;font:700 clamp(17px,1.8vw,22px) var(--sans);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+    .radio-play{position:absolute;left:134%;top:50%;transform:translate(-50%,-50%);width:clamp(42px,4.2vw,54px);height:clamp(42px,4.2vw,54px);flex:0 0 clamp(42px,4.2vw,54px);display:grid;place-items:center;padding:0;border:2px solid rgba(255,255,255,.8);border-radius:50%;background:var(--orange);color:#fff;font:700 clamp(17px,1.8vw,22px) var(--sans);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.22)}
     .radio-play:hover{filter:brightness(1.1)}
-    .radio-volume-row{display:flex;align-items:center;gap:5px;min-width:0;padding:1px 2px}\n    .radio-meter{display:flex;flex:1;min-width:0;flex-direction:column;justify-content:center}
+    .radio-volume-row{position:absolute;left:calc(100% + 24px);top:50%;transform:translateY(-50%);height:104px;width:24px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:5px;padding:0;z-index:3}\n    .radio-meter{display:flex;flex:0 0 auto;width:100%;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:5px}
     .radio-volume-icon{font:700 9px var(--mono);opacity:.75}
-    .radio-volume{appearance:none;-webkit-appearance:none;width:100%;flex:0 0 auto;min-width:0;height:4px;border-radius:99px;background:linear-gradient(to right,var(--orange) 0%,var(--orange) 75%,var(--line) 75%,var(--line) 100%);cursor:pointer;outline:none}
+    .radio-volume{appearance:none;-webkit-appearance:none;writing-mode:vertical-lr;direction:rtl;width:18px;height:76px;flex:0 0 76px;min-width:0;border-radius:0;background:linear-gradient(to bottom,var(--orange) 0%,var(--orange) 75%,var(--line) 75%,var(--line) 100%);clip-path:polygon(50% 0,100% 100%,0 100%);cursor:pointer;outline:none}
     .radio-volume::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:var(--orange);border:2px solid var(--paper);box-shadow:0 0 0 1px var(--orange)}
     .radio-volume::-moz-range-thumb{width:8px;height:8px;border-radius:50%;background:var(--orange);border:2px solid var(--paper);box-shadow:0 0 0 1px var(--orange)}
     .radio-volume:focus-visible{outline:2px solid var(--orange);outline-offset:4px}
@@ -183,11 +183,11 @@
       .radio-player-controls{gap:8px}
       .radio-player select{height:36px;padding:0 9px;font-size:12px;border-radius:4px}
       .radio-play{position:static;transform:none;width:36px;height:36px;flex-basis:36px;font-size:15px;box-shadow:none;border:0}
-      .radio-volume-row{gap:8px;padding:4px 3px 2px}
+      .radio-volume-row{left:auto;right:-25px;top:50%;height:90px;width:20px;gap:4px;padding:0}
       .radio-volume-icon{font-size:12px}
-      .radio-volume{height:5px}
-      .radio-volume::-webkit-slider-thumb{width:14px;height:14px}
-      .radio-volume::-moz-range-thumb{width:12px;height:12px}
+      .radio-volume{width:16px;height:64px;flex-basis:64px}
+      .radio-volume::-webkit-slider-thumb{width:10px;height:10px}
+      .radio-volume::-moz-range-thumb{width:10px;height:10px}
       .radio-volume-value{font-size:10px;min-width:30px}
       .radio-equalizer{height:17px;gap:4px}.radio-equalizer span{width:4px;flex-basis:4px}
 
@@ -270,7 +270,7 @@
             </g>
           </g>
           <g transform="translate(60 0)" fill="var(--green)" font-family="'DM Mono',monospace" text-anchor="middle">
-            <text x="286" y="137" font-size="17" font-weight="500" letter-spacing="2">EMG RADIO</text>
+            
           </g>
           <g fill="var(--orange)">
             <circle cx="112" cy="8" r="4.2"/>
@@ -310,9 +310,7 @@
               <span class="radio-volume-icon" aria-hidden="true">+</span>
               <span id="radio-volume-value" class="radio-volume-value">75%</span>
               </div>
-              <div class="radio-equalizer" aria-label="Эквалайзер">
-              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-              </div>
+              
             </div>
           </div>
         </div>
