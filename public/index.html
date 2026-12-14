@@ -270,94 +270,15 @@
         <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Включить ночную тему">☾ Ночная</button>
       </div>
     </div>
+  </header>
     <section class="hero">
       <div class="hero-inner">
         <div class="hero-copy-block">
           <div class="eyebrow">ЕВРОПЕЙСКАЯ МЕДИАГРУППА</div>
           <h1><span class="service-name">Служба информации</span></h1>
         </div>
-        <div class="hero-radio">
-        <svg class="hero-art" viewBox="0 0 620 230" role="img" aria-label="Схематичный радиопередатчик и настольный радиоприёмник с надписью NEWS" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <clipPath id="radio-antenna-volume-clip"><rect id="radio-antenna-volume-mask" x="60" y="184" width="104" height="0"/></clipPath>
-          </defs>
-          <g fill="none" stroke="var(--green)" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M28 190H585" stroke-width="1.4" opacity=".3"/>
-            <circle cx="112" cy="12" r="18" stroke-width="1.5" opacity=".42"/>
-            <circle cx="112" cy="12" r="29" stroke-width="1.5" opacity=".3"/>
-            <circle cx="112" cy="12" r="40" stroke-width="1.5" opacity=".2"/>
-            <g id="radio-antenna-structure" clip-path="url(#radio-antenna-volume-clip)">
-              <path d="M112 48L76 184H148Z" stroke-width="2.4"/>
-              <path d="M102 85H122M94 115H130M86 145H138M78 175H146" stroke-width="2"/>
-              <path id="radio-antenna-shaft" d="M112 48V8" stroke-width="2.8"/>
-              <path d="M65 184L78 184M146 184L160 184" stroke-width="2"/>
-            </g>
-            <g transform="translate(60 0)">
-              <!-- корпус и верхняя ручка -->
-              <rect x="170" y="72" width="370" height="120" rx="12" stroke-width="2.6"/>
-              <path d="M280 72V59Q280 47 292 47H418Q430 47 430 59V72" stroke-width="2.2"/>
-              <path d="M294 58H416" stroke-width="1.2" opacity=".45"/>
-              <!-- окантовка передней панели -->
-              <rect x="184" y="86" width="244" height="92" rx="6" stroke-width="1.7"/>
-              <rect x="194" y="96" width="224" height="72" rx="3" stroke-width="1" opacity=".42"/>
-              <!-- шкала настройки -->
-              <path d="M205 108H405" stroke-width="1.2"/>
-              <path d="M211 104V112M229 106V112M247 104V112M265 106V112M283 104V112M301 106V112M319 104V112M337 106V112M355 104V112M373 106V112M391 104V112" stroke-width="1"/>
-              <!-- решётка динамика -->
-              <rect x="442" y="91" width="82" height="82" rx="5" stroke-width="1.5"/>
-              <path d="M451 101V163M460 101V163M469 101V163M478 101V163M487 101V163M496 101V163M505 101V163M514 101V163" stroke-width="1.1" opacity=".7"/>
-              <path d="M447 108H519M447 119H519M447 130H519M447 141H519M447 152H519" stroke-width=".8" opacity=".45"/>
-              <!-- ручки управления -->
-              <circle cx="540" cy="103" r="8" stroke-width="1.6"/>
-              <circle cx="540" cy="103" r="2" fill="var(--orange)" stroke="var(--orange)"/>
-              <circle cx="540" cy="158" r="8" stroke-width="1.6"/>
-              <circle cx="540" cy="158" r="2" fill="var(--green)" stroke="none"/>
-              <path d="M170 181H540" stroke-width="1" opacity=".35"/>
-              <path d="M184 192V198M526 192V198" stroke-width="2"/>
-            </g>
-          </g>
-          <g transform="translate(60 0)" fill="var(--green)" font-family="'DM Mono',monospace" text-anchor="middle">
-            
-          </g>
-          <g fill="var(--orange)">
-            <circle id="radio-antenna-tip" cx="112" cy="8" r="4.2" clip-path="url(#radio-antenna-volume-clip)"/>
-            <g transform="translate(60 0) translate(395 132) scale(1.15) translate(-395 -132)">
-              <path d="M184 202H500" stroke="var(--orange)" stroke-width="2" opacity=".8"/>
-              <circle cx="184" cy="202" r="2.5"/>
-            </g>
-          </g>
-          <g fill="none" stroke="var(--green)" stroke-width="1" opacity=".28">
-            <path d="M20 202H175M175 202L188 189M20 210H160"/>
-            <path d="M184 17V42M178 23H190M178 35H190"/>
-            <circle cx="600" cy="35" r="9"/><path d="M600 29V41M594 35H606"/>
-          </g>
-        </svg>
-        <input id="radio-volume" class="radio-antenna-volume" type="range" min="0" max="100" value="75" step="1" aria-label="Громкость — регулировка антенной">
-        <div class="radio-player" aria-label="Радиоплеер Европейской медиагруппы">
-          <div class="radio-player-top">
-            <span class="radio-live-dot"></span>
-            <span class="radio-player-status" id="radio-status" aria-live="polite">ГОТОВ К ВОСПРОИЗВЕДЕНИЮ</span>
-          </div>
-          <div class="radio-player-controls">
-            <select id="radio-station" aria-label="Выбрать радиостанцию">
-              <option value="europa">Европа Плюс</option>
-              <option value="dorognoe">Дорожное радио</option>
-              <option value="retro">Ретро FM</option>
-              <option value="radio7">Радио 7</option>
-              <option value="newradio">Новое Радио</option>
-              <option value="studio21">STUDIO 21</option>
-              <option value="kalina">Калина Красная</option>
-              <option value="eldoradio">Эльдорадио</option>
-            </select>
-            <button class="radio-play" id="radio-play" type="button" aria-label="Воспроизвести радио" title="Воспроизвести">▶</button>
-          </div>
-          <span id="radio-volume-value" class="radio-volume-value" aria-hidden="true">75%</span>
-        </div>
-        <audio id="radio-audio" preload="none"></audio>
-      </div>
       </div>
     </section>
-  </header>
   <main class="wrap">
     <div class="section-head">
       <div>
@@ -388,116 +309,7 @@
       <span>Политика · Социальные · Афиша · Бантики</span>
     </div>
   </footer>
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
   <script>
-    // Основные эфиры восьми радиостанций ЕМГ.
-    const radioStations = {
-      europa: {name:'Европа Плюс',url:'https://hls-02-europaplus.emgsound.ru/11/playlist.m3u8',type:'hls'},
-      dorognoe: {name:'Дорожное радио',url:'https://hls-01-dorognoe.emgsound.ru/15/playlist.m3u8',type:'hls'},
-      retro: {name:'Ретро FM',url:'https://hls-01-retro.emgsound.ru/12/playlist.m3u8',type:'hls'},
-      radio7: {name:'Радио 7',url:'https://hls-01-radio7.emgsound.ru/13/playlist.m3u8',type:'hls'},
-      newradio: {name:'Новое Радио',url:'https://icecast-newradio.cdnvideo.ru/newradio3',type:'audio'},
-      studio21: {name:'STUDIO 21',url:'https://icecast-studio21.cdnvideo.ru/S21cl_1s',type:'audio'},
-      kalina: {name:'Калина Красная',url:'https://icecast-studio21.cdnvideo.ru/KalynaK_1a',type:'audio'},
-      eldoradio: {name:'Эльдорадио',url:'https://hls-01-eldoradio.emgsound.ru/4/playlist.m3u8',type:'hls'}
-    };
-    const radioAudio=document.getElementById('radio-audio');
-    const radioSelect=document.getElementById('radio-station');
-    const radioPlay=document.getElementById('radio-play');
-    const radioStatus=document.getElementById('radio-status');
-    const radioVolume=document.getElementById('radio-volume');
-    const radioVolumeValue=document.getElementById('radio-volume-value');
-    const radioAntennaStructure=document.getElementById('radio-antenna-structure');
-    const radioAntennaTip=document.getElementById('radio-antenna-tip');
-    function radioApplyVolume(){
-      const value=Number(radioVolume.value);
-      radioAudio.volume=value/100;
-      radioAudio.muted=value===0;
-      radioVolume.style.background='linear-gradient(to right,var(--orange) 0%,var(--orange) '+value+'%,var(--line) '+value+'%,var(--line) 100%)';
-      radioVolumeValue.textContent=value+'%';
-      const visibleAntennaHeight=176*value/100;
-      const antennaMask=document.getElementById('radio-antenna-volume-mask');
-      antennaMask.setAttribute('y',String(184-visibleAntennaHeight));
-      antennaMask.setAttribute('height',String(visibleAntennaHeight));
-      try{localStorage.setItem('emg-radio-volume',String(value));}catch(_){}
-    }
-    try{
-      const savedVolume=localStorage.getItem('emg-radio-volume');
-      if(savedVolume!==null && Number.isFinite(Number(savedVolume)))radioVolume.value=String(Math.max(0,Math.min(100,Number(savedVolume))));
-    }catch(_){}
-    radioApplyVolume();
-    radioVolume.addEventListener('input',radioApplyVolume);
-    let radioHls=null;
-    let radioIsPlaying=false;
-    function radioSetStatus(value){radioStatus.textContent=value;}
-    function radioStopSource(){
-      if(radioHls){radioHls.destroy();radioHls=null;}
-      radioAudio.pause();
-      radioAudio.removeAttribute('src');
-      radioAudio.load();
-    }
-    function radioPrepareSource(station){
-      radioStopSource();
-      if(station.type==='hls'){
-        if(radioAudio.canPlayType('application/vnd.apple.mpegurl')){
-          radioAudio.src=station.url;
-        }else if(window.Hls && Hls.isSupported()){
-          radioHls=new Hls({enableWorker:true});
-          radioHls.loadSource(station.url);
-          radioHls.attachMedia(radioAudio);
-          radioHls.on(Hls.Events.ERROR,(_,data)=>{
-            if(data.fatal){radioSetStatus('ПОТОК НЕДОСТУПЕН');radioIsPlaying=false;radioUpdateButton();}
-          });
-        }else{
-          radioSetStatus('БРАУЗЕР НЕ ПОДДЕРЖИВАЕТ HLS');
-          return false;
-        }
-      }else{
-        radioAudio.src=station.url;
-      }
-      return true;
-    }
-    function radioUpdateButton(){
-      radioPlay.textContent=radioIsPlaying?'Ⅱ':'▶';
-      radioPlay.setAttribute('aria-label',radioIsPlaying?'Приостановить радио':'Воспроизвести радио');
-      radioPlay.title=radioIsPlaying?'Пауза':'Воспроизвести';
-    }
-    async function radioStart(){
-      const station=radioStations[radioSelect.value];
-      if(!station)return;
-      radioSetStatus('ПОДКЛЮЧЕНИЕ…');
-      if(!radioPrepareSource(station))return;
-      try{
-        await radioAudio.play();
-        radioIsPlaying=true;
-        radioSetStatus('В ЭФИРЕ · '+station.name.toUpperCase());
-      }catch(error){
-        radioIsPlaying=false;
-        radioSetStatus(error && error.name==='NotAllowedError'?'НАЖМИТЕ PLAY':'НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ');
-      }
-      radioUpdateButton();
-    }
-    radioPlay.addEventListener('click',()=>{
-      if(radioIsPlaying){radioAudio.pause();return;}
-      radioStart();
-    });
-    radioSelect.addEventListener('change',()=>{
-      try{localStorage.setItem('emg-radio-station',radioSelect.value);}catch(_){}
-      if(radioIsPlaying)radioStart();
-      else{radioStopSource();radioSetStatus('ВЫБРАНА · '+radioStations[radioSelect.value].name.toUpperCase());}
-    });
-
-    radioAudio.addEventListener('playing',()=>{radioIsPlaying=true;document.querySelector('.radio-player').classList.add('is-playing');radioUpdateButton();radioSetStatus('В ЭФИРЕ · '+radioStations[radioSelect.value].name.toUpperCase());});
-    radioAudio.addEventListener('pause',()=>{radioIsPlaying=false;document.querySelector('.radio-player').classList.remove('is-playing');radioUpdateButton();if(radioAudio.currentSrc)radioSetStatus('ПАУЗА');});
-    radioAudio.addEventListener('waiting',()=>radioSetStatus('ЗАГРУЗКА ПОТОКА…'));
-    radioAudio.addEventListener('error',()=>{radioIsPlaying=false;radioUpdateButton();radioSetStatus('ПОТОК НЕДОСТУПЕН');});
-    try{
-      const savedRadio=localStorage.getItem('emg-radio-station');
-      if(savedRadio && radioStations[savedRadio])radioSelect.value=savedRadio;
-    }catch(_){}
-    radioSetStatus('ВЫБРАНА · '+radioStations[radioSelect.value].name.toUpperCase());
-    radioUpdateButton();
-
     let requestNumber = 0;
     let nextOffset = 0;
     let isLoading = false;
