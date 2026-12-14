@@ -188,6 +188,10 @@
     let isLoading = false;
     let hasMore = true;
     let activeSection = 'bantiki';
+    try {
+      const savedSection=localStorage.getItem('emg-active-section');
+      if(['politics','social','afisha','bantiki'].includes(savedSection)) activeSection=savedSection;
+    } catch (_) {}
     const PAGE_SIZE = 20;
     let observer = null;
     let selectedDate = new Date();
@@ -329,6 +333,7 @@
     }
     document.querySelectorAll('.section-tab').forEach(button=>button.addEventListener('click',()=>{
       activeSection=button.dataset.section;
+      try { localStorage.setItem('emg-active-section',activeSection); } catch (_) {}
       document.querySelectorAll('.section-tab').forEach(tab=>tab.setAttribute('aria-pressed',String(tab===button)));
       const dateNav=document.querySelector('.date-nav');
       dateNav.style.display=activeSection==='bantiki'?'flex':'none';
@@ -365,6 +370,9 @@
       applyTheme(next);
       try { localStorage.setItem('bantiki-theme',next); } catch (_) {}
     });
+    document.querySelectorAll('.section-tab').forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.section===activeSection)));
+    document.querySelector('.date-nav').style.display=activeSection==='bantiki'?'flex':'none';
+    document.getElementById('refresh-button').style.display=activeSection==='bantiki'?'inline-block':'none';
     updateDateControls();
     loadNews(false);
   </script></body>
