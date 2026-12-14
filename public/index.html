@@ -80,14 +80,14 @@
 
 
 
-    .radio-player{--station-accent:#17649a;--station-soft:#edf3f8;--station-border:#d9e0e7;width:min(390px,42%);flex:0 0 min(390px,42%);display:flex;align-items:center;gap:14px;padding:13px 15px;border:1px solid var(--station-border);border-radius:8px;background:#fff;color:#172b3d;box-shadow:0 8px 24px rgba(10,40,65,.08);opacity:0;transform:translateY(7px);pointer-events:none;transition:opacity .22s,transform .22s,border-color .2s}
+    .radio-player{--station-accent:#17649a;--station-secondary:#17649a;--station-soft:#edf3f8;--station-border:#d9e0e7;width:min(390px,42%);flex:0 0 min(390px,42%);display:flex;align-items:center;gap:14px;padding:13px 15px;border:1px solid var(--station-border);border-radius:8px;background:#fff;color:#172b3d;box-shadow:0 8px 24px rgba(10,40,65,.08);opacity:0;transform:translateY(7px);pointer-events:none;transition:opacity .22s,transform .22s,border-color .2s}
     .radio-player .radio-player-kicker,.radio-player .radio-player-volume{color:#647789}
     .radio-player .radio-player-name{color:#172b3d}
     .radio-player button{border-color:var(--station-border);background:#fff;color:var(--station-accent)}
     .radio-player button:hover{background:var(--station-soft)}
     .radio-player .radio-play{background:var(--station-accent);border-color:var(--station-accent);color:#fff}
     .radio-player-volume input{accent-color:var(--station-accent)}
-    .radio-eq i{background:var(--station-accent)}
+    .radio-eq i{background:linear-gradient(to top,var(--station-accent),var(--station-secondary))}
     .radio-player.is-visible{opacity:1;transform:none;pointer-events:auto}
     .radio-player-art{width:76px;height:76px;flex:0 0 76px;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:#fff}
     .radio-player-art img{width:100%;height:100%;object-fit:contain}
@@ -469,16 +469,15 @@
 
     // Компактный плеер восьми радиостанций ЕМГ.
     const radioStations=[
-      {name:'Европа Плюс',logo:'/EuropaPlus.png',url:'https://hls-02-europaplus.emgsound.ru/11/playlist.m3u8',type:'hls',accent:'#e53935',soft:'#fff0ed',border:'#f1c7c2'},
-      {name:'Ретро FM',logo:'/20170308185358!RetroFM.png',url:'https://hls-01-retro.emgsound.ru/12/playlist.m3u8',type:'hls',accent:'#8b4aa8',soft:'#f6eff9',border:'#ddc9e6'},
-      {name:'Эльдорадио',logo:'/Eldoradio_logo.jpg',url:'https://hls-01-eldoradio.emgsound.ru/4/playlist.m3u8',type:'hls',accent:'#9a4c91',soft:'#f8eff7',border:'#e5cce2'},
-      {name:'Радио 7',logo:'/Радио_7_(2023).svg',url:'https://hls-01-radio7.emgsound.ru/13/playlist.m3u8',type:'hls',accent:'#f07824',soft:'#fff3e8',border:'#f2d2b8'},
-      {name:'Дорожное радио',logo:'/дорожное%20радио.jpg',url:'https://hls-01-dorognoe.emgsound.ru/15/playlist.m3u8',type:'hls',accent:'#d94b25',soft:'#fff0e9',border:'#efc9bb'},
-      {name:'Калина Красная',logo:'/калина%20.png',url:'https://icecast-studio21.cdnvideo.ru/KalynaK_1a',type:'mp3',accent:'#b52d35',soft:'#fff0f1',border:'#e8c5c8'},
-      {name:'Новое Радио',logo:'/новое%20радио.png',url:'https://icecast-newradio.cdnvideo.ru/newradio3',type:'mp3',accent:'#d51e68',soft:'#fff0f5',border:'#efc5d6'},
-      {name:'STUDIO 21',logo:'/студио%2021.png',url:'https://stream.studio21.ru/studio2196.aacp',type:'mp3',accent:'#171717',soft:'#eeeeee',border:'#c9c9c9'}
-    ];
-    const radioPlayer=document.getElementById('radio-player');
+      {name:'Европа Плюс',logo:'/EuropaPlus.png',url:'https://hls-02-europaplus.emgsound.ru/11/playlist.m3u8',type:'hls',accent:'#0756A4',secondary:'#E51D3B',soft:'#EEF4FC',border:'#C9D9EF'},
+      {name:'Ретро FM',logo:'/20170308185358!RetroFM.png',url:'https://hls-01-retro.emgsound.ru/12/playlist.m3u8',type:'hls',accent:'#E6007E',secondary:'#A90059',soft:'#FFF0F7',border:'#F0C2DA'},
+      {name:'Эльдорадио',logo:'/Eldoradio_logo.jpg',url:'https://hls-01-eldoradio.emgsound.ru/4/playlist.m3u8',type:'hls',accent:'#F39200',secondary:'#E75B24',soft:'#FFF5E7',border:'#F2D3A5'},
+      {name:'Радио 7',logo:'/Радио_7_(2023).svg',url:'https://hls-01-radio7.emgsound.ru/13/playlist.m3u8',type:'hls',accent:'#FF641E',secondary:'#FF641E',soft:'#FFF2EB',border:'#F6C8B3'},
+      {name:'Дорожное радио',logo:'/дорожное%20радио.jpg',url:'https://hls-01-dorognoe.emgsound.ru/15/playlist.m3u8',type:'hls',accent:'#E5231B',secondary:'#FFC928',soft:'#FFF5E8',border:'#F0C7A2'},
+      {name:'Калина Красная',logo:'/калина%20.png',url:'https://icecast-studio21.cdnvideo.ru/KalynaK_1a',type:'mp3',accent:'#EF2638',secondary:'#171717',soft:'#FFF0F1',border:'#EFC4C8'},
+      {name:'Новое Радио',logo:'/новое%20радио.png',url:'https://icecast-newradio.cdnvideo.ru/newradio3',type:'mp3',accent:'#F32B25',secondary:'#171717',soft:'#FFF0EF',border:'#F0C4C1'},
+      {name:'STUDIO 21',logo:'/студио%2021.png',url:'https://stream.studio21.ru/studio2196.aacp',type:'mp3',accent:'#111111',secondary:'#777777',soft:'#F1F1F1',border:'#CFCFCF'}
+    ];    const radioPlayer=document.getElementById('radio-player');
     const radioAudio=document.getElementById('radio-audio');
     const radioName=document.getElementById('radio-player-name');
     const radioLogo=document.getElementById('radio-player-logo');
@@ -496,6 +495,7 @@
       const station=radioStations[radioIndex];
       radioPlayer.classList.add('is-visible');radioPlayer.setAttribute('aria-hidden','false');
       radioPlayer.style.setProperty('--station-accent',station.accent);
+      radioPlayer.style.setProperty('--station-secondary',station.secondary);
       radioPlayer.style.setProperty('--station-soft',station.soft);
       radioPlayer.style.setProperty('--station-border',station.border);
       radioName.textContent=station.name;radioLogo.src=station.logo;radioLogo.alt=station.name;
