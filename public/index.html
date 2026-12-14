@@ -25,6 +25,7 @@
     [data-theme="dark"] .brand{background:#fff}
     [data-theme="dark"] .hero:after{color:#174f78;opacity:.65}
     [data-theme="dark"] .hero-copy{color:#c1d3e2}
+    [data-theme="dark"] h1,[data-theme="dark"] h1 em,[data-theme="dark"] .emg-mark .emg-blue,[data-theme="dark"] .emg-mark .emg-red{color:#fff}
     [data-theme="dark"] .card{background:#0d3151;border-color:#245578}
     [data-theme="dark"] .card:hover{border-color:#5b91b8;box-shadow:0 12px 28px rgba(0,0,0,.2)}
     [data-theme="dark"] .card:first-child{background:#0b4778;border-color:#0b4778}
@@ -52,8 +53,11 @@
     .hero-inner{position:relative;z-index:1;max-width:760px}
     .eyebrow{display:flex;align-items:center;gap:10px;font:11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--green);margin-bottom:20px}
     .eyebrow:before{content:"";width:27px;height:2px;background:#d52f32}
-    h1{font:400 clamp(34px,6.1vw,68px)/1.12 var(--sans);letter-spacing:.012em;margin:0;max-width:1000px;text-transform:uppercase;color:#383838}
+    h1{font:400 clamp(34px,6.1vw,68px)/1.12 var(--sans);letter-spacing:.012em;margin:0;max-width:1000px;color:#383838}
     h1 em{font-style:normal;font-weight:400;color:#383838}
+    .emg-mark{white-space:nowrap;font-style:normal;font-weight:700;letter-spacing:.015em}
+    .emg-mark .emg-blue{color:#0b4778}
+    .emg-mark .emg-red{color:#d52f32}
     .hero-copy{font-size:clamp(16px,2vw,19px);line-height:1.6;color:#4d5a50;max-width:550px;margin:0}
     .hero-bottom{display:flex;align-items:center;gap:14px;margin-top:30px}
     .hero-pill{background:var(--green);color:var(--white);border-radius:100px;padding:9px 15px;font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase}
@@ -144,7 +148,7 @@
     <section class="hero">
       <div class="hero-inner">
         <div class="eyebrow">Мир интереснее, чем кажется</div>
-        <h1>СЛУЖБА<br><em>ИНФОРМАЦИИ EMG</em></h1>
+        <h1>Служба<br><em>информации <span class="emg-mark"><span class="emg-blue">EM</span><span class="emg-red">G</span></span></em></h1>
       </div>
     </section>
   </header>
