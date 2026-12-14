@@ -73,7 +73,7 @@
     .radio-logo-current{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;z-index:1}
     .radio-logo-current[hidden],.radio-player select[hidden]{display:none!important}
     .radio-logo-current{overflow:hidden}
-    .radio-logo-current img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;margin:auto;transform:none}
+    .radio-logo-current img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;padding:5%;box-sizing:border-box;object-fit:contain;object-position:center;margin:auto;transform:none;mix-blend-mode:multiply}
     .radio-player select{position:absolute;inset:0;z-index:3;display:block;min-width:0;max-width:100%;width:100%;height:100%;padding:0 7px;border:1px solid var(--green);border-radius:4px;background:var(--paper);color:var(--ink);font:700 clamp(10px,1.08vw,13px) var(--sans);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;outline:none;cursor:pointer}
     .radio-play{position:absolute;left:135%;top:50%;transform:translate(-50%,-50%);width:clamp(42px,4.2vw,54px);height:clamp(42px,4.2vw,54px);flex:0 0 clamp(42px,4.2vw,54px);display:grid;place-items:center;padding:0;border:2px solid rgba(255,255,255,.8);border-radius:50%;background:var(--orange);color:#fff;font:700 clamp(17px,1.8vw,22px) var(--sans);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.22)}
     .radio-play:hover{filter:brightness(1.1)}
@@ -461,7 +461,16 @@
     });
     function radioUpdateLogo(){
       const station=radioSelect.value;
-      const logos={europa:'/EuropaPlus.png',retro:'/20170308185358!RetroFM.png'};
+      const logos={
+        europa:'/EuropaPlus.png',
+        dorognoe:'/дорожное%20радио.jpg',
+        retro:'/20170308185358!RetroFM.png',
+        radio7:'/Радио_7_(2023).svg',
+        newradio:'/новое%20радио.png',
+        studio21:'/студио%2021.png',
+        kalina:'/калина%20.png',
+        eldoradio:'/Eldoradio_logo.jpg'
+      };
       const src=logos[station];
       if(src){
         radioLogoImage.src=src;
