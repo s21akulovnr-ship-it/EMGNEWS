@@ -71,14 +71,14 @@
     .radio-player select{min-width:0;width:100%;height:clamp(23px,2.7vw,32px);padding:0 6px;border:1px solid var(--green);border-radius:4px;background:var(--paper);color:var(--ink);font:700 clamp(9px,1vw,12px) var(--sans);outline:none}
     .radio-play{position:absolute;left:121%;top:45%;transform:translate(-50%,-50%);width:clamp(42px,4.2vw,54px);height:clamp(42px,4.2vw,54px);flex:0 0 clamp(42px,4.2vw,54px);display:grid;place-items:center;padding:0;border:2px solid rgba(255,255,255,.8);border-radius:50%;background:var(--orange);color:#fff;font:700 clamp(17px,1.8vw,22px) var(--sans);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.22)}
     .radio-play:hover{filter:brightness(1.1)}
-    .radio-volume-row{display:flex;align-items:center;gap:5px;min-width:0;padding:1px 2px}
+    .radio-volume-row{display:flex;align-items:center;gap:5px;min-width:0;padding:1px 2px}\n    .radio-meter{display:flex;flex:1;min-width:0;flex-direction:column;justify-content:center}
     .radio-volume-icon{font:700 9px var(--mono);opacity:.75}
-    .radio-volume{appearance:none;-webkit-appearance:none;flex:1;min-width:0;height:4px;border-radius:99px;background:linear-gradient(to right,var(--orange) 0%,var(--orange) 75%,var(--line) 75%,var(--line) 100%);cursor:pointer;outline:none}
+    .radio-volume{appearance:none;-webkit-appearance:none;width:100%;flex:0 0 auto;min-width:0;height:4px;border-radius:99px;background:linear-gradient(to right,var(--orange) 0%,var(--orange) 75%,var(--line) 75%,var(--line) 100%);cursor:pointer;outline:none}
     .radio-volume::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:var(--orange);border:2px solid var(--paper);box-shadow:0 0 0 1px var(--orange)}
     .radio-volume::-moz-range-thumb{width:8px;height:8px;border-radius:50%;background:var(--orange);border:2px solid var(--paper);box-shadow:0 0 0 1px var(--orange)}
     .radio-volume:focus-visible{outline:2px solid var(--orange);outline-offset:4px}
     .radio-volume-value{min-width:23px;text-align:right;font:clamp(5px,.55vw,7px) var(--mono);opacity:.8}
-    .radio-equalizer{height:13px;display:flex;align-items:center;justify-content:center;gap:3px;margin:0 40px 0 12px;padding:0;border-top:1px solid rgba(50,110,85,.22)}
+    .radio-equalizer{width:100%;height:13px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:3px;margin:0;padding:0;border-top:1px solid rgba(50,110,85,.22)}
     .radio-equalizer span{display:block;width:3px;height:3px;flex:0 0 3px;border-radius:2px;background:var(--orange);opacity:.9;transform-origin:center}
     .radio-player.is-playing .radio-equalizer span{animation:radio-eq .72s ease-in-out infinite alternate}
     .radio-player.is-playing .radio-equalizer span:nth-child(3n){animation-duration:.48s}
@@ -187,7 +187,7 @@
       .radio-volume::-webkit-slider-thumb{width:14px;height:14px}
       .radio-volume::-moz-range-thumb{width:12px;height:12px}
       .radio-volume-value{font-size:10px;min-width:30px}
-      .radio-equalizer{height:17px;gap:4px;margin:0 53px 0 18px}.radio-equalizer span{width:4px;flex-basis:4px}
+      .radio-equalizer{height:17px;gap:4px}.radio-equalizer span{width:4px;flex-basis:4px}
 
       .service-name{white-space:normal}
       .hero-copy{font-size:14px;line-height:1.5}
@@ -303,13 +303,15 @@
           </div>
           <div class="radio-volume-row">
             <span class="radio-volume-icon" aria-hidden="true">−</span>
-            <input id="radio-volume" class="radio-volume" type="range" min="0" max="100" value="75" step="1" aria-label="Громкость">
-            <span class="radio-volume-icon" aria-hidden="true">+</span>
-            <span id="radio-volume-value" class="radio-volume-value">75%</span>
-          </div>
-          <div class="radio-equalizer" aria-label="Эквалайзер">
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-          </div>
+            <div class="radio-meter">
+              <input id="radio-volume" class="radio-volume" type="range" min="0" max="100" value="75" step="1" aria-label="Громкость">
+              <span class="radio-volume-icon" aria-hidden="true">+</span>
+              <span id="radio-volume-value" class="radio-volume-value">75%</span>
+              </div>
+              <div class="radio-equalizer" aria-label="Эквалайзер">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+            </div>
           </div>
         </div>
         <audio id="radio-audio" preload="none"></audio>
