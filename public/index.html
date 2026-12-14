@@ -513,12 +513,37 @@
       stopRadioEngine();setRadioPlaying(false);radioAudio.volume=Number(radioVolume.value);
       try{
         if(station.type==='hls'){
-          if(radioAudio.canPlayType('application/vnd.apple.mpegurl')){radioAudio.src=station.url;}
-          else if(window.Hls&&Hls.isSupported()){
-            radioHls=new Hls({enableWorker:true});radioHls.loadSource(station.url);radioHls.attachMedia(radioAudio);
+          if(radioAudio.canPlayType('application/vnd.apple.mpegurl')){
+            radioAudio.src=station.url;
+            if(autoplay){await radioAudio.play();setRadioPlaying(true);}
+          }else if(window.Hls&&Hls.isSupported()){
+            radioHls=new Hls({
+              enableWorker:true,
+              startFragPrefetch:true,
+              maxBufferLength:12,
+              maxMaxBufferLength:24,
+              backBufferLength:30,
+              capLevelToPlayerSize:true,
+              manifestLoadingTimeOut:10000,
+              fragLoadingTimeOut:15000
+            });
+            const engine=radioHls;
+            const manifestReady=new Promise((resolve,reject)=>{
+              const onParsed=()=>{cleanup();resolve();};
+              const onError=(_event,data)=>{if(data&&data.fatal){cleanup();reject(new Error(data.details||'Ошибка загрузки HLS'));}};
+              const cleanup=()=>{engine.off(Hls.Events.MANIFEST_PARSED,onParsed);engine.off(Hls.Events.ERROR,onError);};
+              engine.on(Hls.Events.MANIFEST_PARSED,onParsed);
+              engine.on(Hls.Events.ERROR,onError);
+            });
+            radioHls.loadSource(station.url);
+            radioHls.attachMedia(radioAudio);
+            await manifestReady;
+            if(autoplay){await radioAudio.play();setRadioPlaying(true);}
           }else{throw new Error('Браузер не поддерживает HLS');}
-        }else{radioAudio.src=station.url;}
-        if(autoplay){await radioAudio.play();setRadioPlaying(true);}
+        }else{
+          radioAudio.src=station.url;
+          if(autoplay){await radioAudio.play();setRadioPlaying(true);}
+        }
       }catch(error){console.warn('Radio playback:',error);setRadioPlaying(false);}
     }
     document.querySelectorAll('.station-logo').forEach((logo,index)=>{
