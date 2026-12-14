@@ -71,13 +71,9 @@
     .radio-player-status{font-size:clamp(8px,.95vw,12px);font-weight:700;letter-spacing:.025em;opacity:1;overflow:hidden;text-overflow:clip}
     .radio-player-controls{position:relative;display:flex;align-items:center;gap:5px;min-width:0;width:100%;height:100%}
     .radio-logo-current{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;z-index:1}
-    .radio-logo-current img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
-    .radio-logo-menu{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;gap:7px;padding:5px;background:rgba(255,255,255,.94);border:1px solid var(--green);border-radius:4px}
-    .radio-logo-menu[hidden],.radio-text-back[hidden],.radio-player select[hidden]{display:none!important}
-    .radio-logo-option{height:80%;min-width:0;flex:1;padding:2px;border:1px solid var(--line);border-radius:3px;background:#fff;cursor:pointer}
-    .radio-logo-option img{width:100%;height:100%;object-fit:contain}
-    .radio-text-mode,.radio-text-back{border:1px solid var(--green);border-radius:4px;background:var(--paper);color:var(--ink);font:600 10px var(--sans);padding:6px;cursor:pointer}
-    .radio-player select{display:block;min-width:0;max-width:100%;width:100%;height:clamp(25px,2.8vw,33px);padding:0 5px;border:1px solid var(--green);border-radius:4px;background:var(--paper);color:var(--ink);font:700 clamp(10px,1.08vw,13px) var(--sans);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;outline:none}
+    .radio-logo-current[hidden],.radio-player select[hidden]{display:none!important}
+    .radio-logo-current img{display:block;width:90%;height:82%;max-width:90%;max-height:82%;object-fit:contain;object-position:center;margin:auto}
+    .radio-player select{position:absolute;inset:0;z-index:3;display:block;min-width:0;max-width:100%;width:100%;height:100%;padding:0 7px;border:1px solid var(--green);border-radius:4px;background:var(--paper);color:var(--ink);font:700 clamp(10px,1.08vw,13px) var(--sans);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;outline:none;cursor:pointer}
     .radio-play{position:absolute;left:135%;top:50%;transform:translate(-50%,-50%);width:clamp(42px,4.2vw,54px);height:clamp(42px,4.2vw,54px);flex:0 0 clamp(42px,4.2vw,54px);display:grid;place-items:center;padding:0;border:2px solid rgba(255,255,255,.8);border-radius:50%;background:var(--orange);color:#fff;font:700 clamp(17px,1.8vw,22px) var(--sans);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.22)}
     .radio-play:hover{filter:brightness(1.1)}
     .radio-player:before,.radio-player:after{content:"";position:absolute;left:0;width:100%;height:7px;pointer-events:none;opacity:.72;background:repeating-linear-gradient(90deg,var(--green) 0 1px,transparent 1px 7px)}
@@ -196,10 +192,8 @@
       .radio-player-status{font-size:10px;margin-left:auto;letter-spacing:0}
       .radio-player-controls{gap:8px;min-height:44px}
       .radio-logo-current{position:relative;inset:auto;width:100%;height:48px;flex:1 1 auto}
-      .radio-logo-menu{inset:0;min-height:44px}
-      .radio-logo-option{height:36px}
-      .radio-text-mode{font-size:10px}
-      .radio-player select{height:35px;min-width:0;max-width:100%;padding:0 7px;font-size:13px;border-radius:4px;flex:1}
+      .radio-logo-current img{width:90%;height:82%;max-width:90%;max-height:82%}
+      .radio-player select{position:relative;inset:auto;height:35px;min-width:0;max-width:100%;padding:0 7px;font-size:13px;border-radius:4px;flex:1}
       .radio-play{position:static;transform:none;width:36px;height:36px;flex-basis:36px;font-size:15px;box-shadow:none;border:0}
       .radio-antenna-volume{left:14.8%;top:2%;width:6.5%;height:78%}
       .radio-equalizer{height:17px;gap:4px}.radio-equalizer span{width:4px;flex-basis:4px}
@@ -314,11 +308,6 @@
             <button class="radio-logo-current" id="radio-logo-current" type="button" aria-label="Выбрать радиостанцию">
               <img id="radio-logo-image" src="/EuropaPlus.png" alt="Европа Плюс">
             </button>
-            <div class="radio-logo-menu" id="radio-logo-menu" hidden>
-              <button class="radio-logo-option" type="button" data-station="europa" aria-label="Европа Плюс"><img src="/EuropaPlus.png" alt="Европа Плюс"></button>
-              <button class="radio-logo-option" type="button" data-station="retro" aria-label="Ретро FM"><img src="/20170308185358!RetroFM.png" alt="Ретро FM"></button>
-              <button class="radio-text-mode" id="radio-text-mode" type="button">Текстовый список станций</button>
-            </div>
             <select id="radio-station" aria-label="Выбрать радиостанцию" hidden>
               <option value="europa">Европа Плюс</option>
               <option value="dorognoe">Дорожное радио</option>
@@ -329,7 +318,6 @@
               <option value="kalina">Калина Красная</option>
               <option value="eldoradio">Эльдорадио</option>
             </select>
-            <button class="radio-text-back" id="radio-text-back" type="button" hidden>Логотипы</button>
             <button class="radio-play" id="radio-play" type="button" aria-label="Воспроизвести радио" title="Воспроизвести">▶</button>
           </div>
           <span id="radio-volume-value" class="radio-volume-value" aria-hidden="true">75%</span>
@@ -386,9 +374,6 @@
     const radioSelect=document.getElementById('radio-station');
     const radioLogoCurrent=document.getElementById('radio-logo-current');
     const radioLogoImage=document.getElementById('radio-logo-image');
-    const radioLogoMenu=document.getElementById('radio-logo-menu');
-    const radioTextMode=document.getElementById('radio-text-mode');
-    const radioTextBack=document.getElementById('radio-text-back');
     const radioPlay=document.getElementById('radio-play');
     const radioStatus=document.getElementById('radio-status');
     const radioVolume=document.getElementById('radio-volume');
@@ -471,33 +456,26 @@
       try{localStorage.setItem('emg-radio-station',radioSelect.value);}catch(_){}
       if(radioIsPlaying)radioStart();
       else{radioStopSource();radioSetStatus('ВЫБРАНА · '+radioStations[radioSelect.value].name.toUpperCase());}
+      radioUpdateLogo();
     });
     function radioUpdateLogo(){
       const station=radioSelect.value;
       const logos={europa:'/EuropaPlus.png',retro:'/20170308185358!RetroFM.png'};
       const src=logos[station];
-      if(src){radioLogoImage.src=src;radioLogoImage.alt=radioStations[station].name;radioLogoCurrent.hidden=false;}
-      else{radioLogoCurrent.hidden=true;}
+      if(src){
+        radioLogoImage.src=src;
+        radioLogoImage.alt=radioStations[station].name;
+        radioLogoCurrent.hidden=false;
+        radioSelect.hidden=true;
+      }else{
+        radioLogoCurrent.hidden=true;
+        radioSelect.hidden=false;
+      }
     }
-    radioLogoCurrent.addEventListener('click',()=>{radioLogoMenu.hidden=!radioLogoMenu.hidden;});
-    radioLogoMenu.querySelectorAll('[data-station]').forEach(button=>{
-      button.addEventListener('click',()=>{
-        radioSelect.value=button.dataset.station;
-        radioSelect.dispatchEvent(new Event('change'));
-        radioLogoMenu.hidden=true;
-        radioUpdateLogo();
-      });
-    });
-    radioTextMode.addEventListener('click',()=>{
-      radioLogoMenu.hidden=true;
+    radioLogoCurrent.addEventListener('click',()=>{
       radioLogoCurrent.hidden=true;
       radioSelect.hidden=false;
-      radioTextBack.hidden=false;
-    });
-    radioTextBack.addEventListener('click',()=>{
-      radioSelect.hidden=true;
-      radioTextBack.hidden=true;
-      radioUpdateLogo();
+      radioSelect.focus();
     });
 
     radioAudio.addEventListener('playing',()=>{radioIsPlaying=true;document.querySelector('.radio-player').classList.add('is-playing');radioUpdateButton();radioSetStatus('В ЭФИРЕ · '+radioStations[radioSelect.value].name.toUpperCase());});
