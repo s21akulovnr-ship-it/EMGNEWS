@@ -109,9 +109,16 @@
     .radio-player .radio-player-volume input{accent-color:var(--station-accent)}
     .radio-player .radio-eq i{background:linear-gradient(to top,var(--station-accent),var(--station-secondary))}
 
-    .radio-player.is-playing .radio-eq i{opacity:1;animation:radioBars .65s ease-in-out infinite alternate}
-    .radio-eq i:nth-child(2){animation-delay:-.18s}.radio-eq i:nth-child(3){animation-delay:-.42s}.radio-eq i:nth-child(4){animation-delay:-.28s}.radio-eq i:nth-child(5){animation-delay:-.52s}
-    @keyframes radioBars{from{height:4px}to{height:19px}}
+    .radio-player.is-playing .radio-eq i{opacity:1;animation-name:radioBars;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
+    .radio-player .radio-eq i:nth-child(1){--bar-max:17px;animation-duration:.43s;animation-delay:-.17s}
+    .radio-player .radio-eq i:nth-child(2){--bar-max:11px;animation-duration:.71s;animation-delay:-.49s}
+    .radio-player .radio-eq i:nth-child(3){--bar-max:19px;animation-duration:.56s;animation-delay:-.31s}
+    .radio-player .radio-eq i:nth-child(4){--bar-max:13px;animation-duration:.82s;animation-delay:-.63s}
+    .radio-player .radio-eq i:nth-child(5){--bar-max:18px;animation-duration:.48s;animation-delay:-.22s}
+    .radio-player .radio-eq i:nth-child(6){--bar-max:10px;animation-duration:.67s;animation-delay:-.54s}
+    .radio-player .radio-eq i:nth-child(7){--bar-max:16px;animation-duration:.91s;animation-delay:-.38s}
+    .radio-player .radio-eq i:nth-child(8){--bar-max:12px;animation-duration:.52s;animation-delay:-.44s}
+    @keyframes radioBars{from{height:3px}to{height:var(--bar-max,16px)}}
     .station-logo{cursor:pointer}
     .station-logo:focus-visible{outline:2px solid #17629a;outline-offset:4px;border-radius:3px}
     @media(max-width:700px){.hero-inner{align-items:flex-start}.radio-player{width:100%;flex:1 0 100%;max-width:100%;padding:10px 12px;gap:10px}.radio-player-art{width:62px;height:62px;flex-basis:62px}.radio-player-name{font-size:15px;margin-bottom:6px}.radio-player-volume{margin-top:5px}}
@@ -264,7 +271,7 @@
               <button type="button" id="radio-prev" aria-label="Предыдущая станция">‹</button>
               <button type="button" class="radio-play" id="radio-play" aria-label="Воспроизвести">▶</button>
               <button type="button" id="radio-next" aria-label="Следующая станция">›</button>
-              <div class="radio-eq" id="radio-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="radio-eq" id="radio-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             </div>
             <label class="radio-player-volume"><span aria-hidden="true">−</span><input id="radio-volume" type="range" min="0" max="1" step="0.01" value="0.7" aria-label="Громкость"><span aria-hidden="true">+</span></label>
           </div>
