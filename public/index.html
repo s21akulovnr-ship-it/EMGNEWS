@@ -102,6 +102,13 @@
     .radio-player-volume input{width:100%;min-width:50px;accent-color:var(--green);cursor:pointer}
     .radio-eq{height:20px;display:flex;align-items:center;gap:3px;margin-left:auto;min-width:35px}
     .radio-eq i{display:block;width:3px;height:4px;border-radius:3px;background:var(--orange);transform-origin:center;opacity:.5}
+    /* Цвета выбранной станции должны иметь приоритет над базовыми стилями плеера. */
+    .radio-player .radio-player-controls button{border-color:var(--station-border);background:#fff;color:var(--station-accent)}
+    .radio-player .radio-player-controls button:hover{background:var(--station-soft)}
+    .radio-player .radio-player-controls .radio-play{background:var(--station-accent);border-color:var(--station-accent);color:#fff}
+    .radio-player .radio-player-volume input{accent-color:var(--station-accent)}
+    .radio-player .radio-eq i{background:linear-gradient(to top,var(--station-accent),var(--station-secondary))}
+
     .radio-player.is-playing .radio-eq i{opacity:1;animation:radioBars .65s ease-in-out infinite alternate}
     .radio-eq i:nth-child(2){animation-delay:-.18s}.radio-eq i:nth-child(3){animation-delay:-.42s}.radio-eq i:nth-child(4){animation-delay:-.28s}.radio-eq i:nth-child(5){animation-delay:-.52s}
     @keyframes radioBars{from{height:4px}to{height:19px}}
