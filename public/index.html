@@ -62,7 +62,7 @@
     .hero-art{display:block;width:min(520px,52%);height:auto;flex:0 1 520px;overflow:visible}
     .hero-radio{position:relative;display:block;width:min(520px,52%);height:auto;flex:0 1 520px;min-width:0}
     .hero-radio .hero-art{display:block;width:100%;height:auto;overflow:visible}
-    .radio-player{position:absolute;left:40%;top:42%;width:34%;height:34%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:3px 5px;z-index:2;color:var(--green);font-family:var(--mono)}
+    .radio-player{position:absolute;left:39.35%;top:37.4%;width:32.9%;height:40%;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:3px 5px;z-index:2;color:var(--green);font-family:var(--mono)}
     .radio-player-top{display:flex;align-items:center;gap:3px;min-width:0;white-space:nowrap;overflow:hidden}
     .radio-live-dot{width:4px;height:4px;flex:0 0 4px;border-radius:50%;background:#d52f32;box-shadow:0 0 0 2px rgba(213,47,50,.12)}
     .radio-player-label{display:none}
@@ -78,7 +78,7 @@
     .radio-volume::-moz-range-thumb{width:8px;height:8px;border-radius:50%;background:var(--orange);border:2px solid var(--paper);box-shadow:0 0 0 1px var(--orange)}
     .radio-volume:focus-visible{outline:2px solid var(--orange);outline-offset:4px}
     .radio-volume-value{min-width:23px;text-align:right;font:clamp(5px,.55vw,7px) var(--mono);opacity:.8}
-    .radio-equalizer{height:13px;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 5px;border-top:1px solid rgba(50,110,85,.22)}
+    .radio-equalizer{height:13px;display:flex;align-items:center;justify-content:center;gap:3px;margin:0 40px 0 12px;padding:0;border-top:1px solid rgba(50,110,85,.22)}
     .radio-equalizer span{display:block;width:3px;height:3px;flex:0 0 3px;border-radius:2px;background:var(--orange);opacity:.9;transform-origin:center}
     .radio-player.is-playing .radio-equalizer span{animation:radio-eq .72s ease-in-out infinite alternate}
     .radio-player.is-playing .radio-equalizer span:nth-child(3n){animation-duration:.48s}
@@ -187,7 +187,7 @@
       .radio-volume::-webkit-slider-thumb{width:14px;height:14px}
       .radio-volume::-moz-range-thumb{width:12px;height:12px}
       .radio-volume-value{font-size:10px;min-width:30px}
-      .radio-equalizer{height:17px;gap:4px}.radio-equalizer span{width:4px;flex-basis:4px}
+      .radio-equalizer{height:17px;gap:4px;margin:0 53px 0 18px}.radio-equalizer span{width:4px;flex-basis:4px}
 
       .service-name{white-space:normal}
       .hero-copy{font-size:14px;line-height:1.5}
